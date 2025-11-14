@@ -81,11 +81,11 @@ Commit only `requirements.txt`, not the `venv/` folder.
 
 - Always activate the virtual environment before development.
 - Use clear, semantic commit messages:
-  `feat:` – adds a new feature or functionality to the project.
-  `fix:` – resolves a bug, error, or defect in the code.
-  `docs:` – updates documentation such as README, comments, or guides without changing application logic.
-  `style:` – applies formatting changes (spacing, indentation, code style) that do not affect behavior or logic.
-  `refactor:` – restructures or reorganizes code without adding new features or fixing bugs, usually to improve readability or maintainability.
-  `test:` – adds new test cases, updates existing ones, or fixes broken tests.
-  `chore:` – performs routine maintenance tasks such as updating dependencies, build scripts, configuration files, or cleanup.
+  - `feat:` – adds a new feature or functionality to the project.
+  - `fix:` – resolves a bug, error, or defect in the code.
+  - `docs:` – updates documentation such as README, comments, or guides without changing application logic.
+  - `style:` – applies formatting changes (spacing, indentation, code style) that do not affect behavior or logic.
+  - `refactor:` – restructures or reorganizes code without adding new features or fixing bugs, usually to improve readability or maintainability.
+  - `test:` – adds new test cases, updates existing ones, or fixes broken tests.
+  - `chore:` – performs routine maintenance tasks such as updating dependencies, build scripts, configuration files, or cleanup.
 - Keep project structure consistent with the DPPL.
