@@ -33,7 +33,7 @@ This project follows an MVC-inspired architecture based on the Software Design D
 ### 1. Clone the Repository
 ```bash
 git clone https://github.com/nicholaswisee/IF2150-2025-K01-G11-Tabung.git
-cd tabung
+cd IF2150-2025-K01-G11-Tabung
 ```
 
 ### 2. Create a Virtual Environment
