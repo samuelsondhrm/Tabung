@@ -1,1 +1,88 @@
-# IF2150-2025-K01-G11-Tabung
+# Tabung - Personal Finance Tracker  
+### IF2150 Software Engineering — Group 11
+
+Tabung is a desktop personal finance application built using **Python 3.12** and **Flet**.  
+This repository contains its overview, initial setup, project structure, and team workflow guidelines.
+
+## 🚀 Project Overview
+
+Tabung helps users manage their financial activities, including:
+
+- User authentication (registration, login, OTP verification)  
+- Financial profile setup  
+- Adding and tracking transactions  
+- Dashboard insights and financial reports  
+- Alerts and notifications  
+
+This project follows an MVC-inspired architecture based on the Software Design Document.
+
+## 📦 Project Structure
+
+- `src/main.py` – the main entry point of the application
+- `src/app.py` – contains the Flet configuration and routing between pages
+- `src/views/` – the GUI layer (login, dashboard, transactions, reports, profile)
+- `src/controllers/` – use-case logic that connects the views with the models
+- `src/models/` – data representation and SQLite database access
+- `src/services/` – technical utilities such as OTP generation, email handling, and password hashing
+- `src/dto/` – data transfer objects used to pass structured data between layers
+- `doc/` – implementation documentation and UI screenshots for reporting
+- `img/` – visual assets such as icons or images used by the application
+
+## 🛠️ Development Environment Setup
+
+### 1. Clone the Repository
+```bash
+git clone https://github.com/nicholaswisee/IF2150-2025-K01-G11-Tabung.git
+cd tabung
+```
+
+### 2. Create a Virtual Environment
+```bash
+python3.12 -m venv venv
+```
+
+### 3. Activate the Virtual Environment
+
+**Windows (PowerShell)**
+```bash
+venv\bin\activate.ps1
+```
+
+**macOS & Linux**
+```bash
+source venv/bin/activate
+```
+
+### 4. Install Dependencies
+```bash
+pip install -r requirements.txt
+```
+
+### 5. Run the Application
+```bash
+python src/main.py
+```
+
+### 6. Deactivate Virtual Environment
+```bash
+deactivate
+```
+
+## 📥 Adding New Dependencies
+
+```bash
+pip install <package-name>
+pip freeze > requirements.txt
+```
+
+Commit only `requirements.txt`, not the `venv/` folder.
+
+## 👥 Team Workflow Guidelines
+
+- Always activate the virtual environment before development.
+- Use clear, semantic commit messages:
+  ```
+  feat(auth): implement login form
+  fix(transaction): correct amount validation
+  ```
+- Keep project structure consistent with the DPPL.

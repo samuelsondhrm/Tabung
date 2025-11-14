@@ -1,0 +1,26 @@
+# Virtual environment folders
+venv/
+env/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# IDE folders
+.vscode/
+.idea/
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Build artifacts (if any)
+dist/
+build/
+*.egg-info/
+
+# Flet build output (optional)
+flet_build/
