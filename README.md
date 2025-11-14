@@ -4,6 +4,15 @@
 Tabung is a desktop personal finance application built using **Python 3.12** and **Flet**.  
 This repository contains its overview, initial setup, project structure, and team workflow guidelines.
 
+## 👥 Authors
+| NIM      | Nama                            |
+| -------- | ------------------------------- |
+| 13524001 | Samuelson Dharmawan Tanuraharja |
+| 13524027 | Aufa Rienaldifaza Ahmad         |
+| 13524037 | Nicholas Wise Saragih Sumbayak  |
+| 13524044 | Narendra Dharma W. M.           |
+| 13524056 | Reinhard Alfonzo Hutabarat      |
+
 ## 🚀 Project Overview
 
 Tabung helps users manage their financial activities, including:
