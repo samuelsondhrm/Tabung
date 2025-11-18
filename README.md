@@ -36,34 +36,39 @@ git clone https://github.com/nicholaswisee/IF2150-2025-K01-G11-Tabung.git
 cd IF2150-2025-K01-G11-Tabung
 ```
 
-### 2. Create a Virtual Environment
+### 2. Install uv
 ```bash
-python3.12 -m venv venv
+pip install uv
 ```
 
-### 3. Activate the Virtual Environment
+### 3. Create a Virtual Environment
+```bash
+uv venv .venv --python 3.12
+```
+
+### 4. Activate the Virtual Environment
 
 **Windows (PowerShell)**
 ```bash
-venv\bin\activate.ps1
+.venv\Scripts\Activate.ps1
 ```
 
 **macOS & Linux**
 ```bash
-source venv/bin/activate
+source .venv/bin/activate
 ```
 
-### 4. Install Dependencies
+### 5. Install Dependencies
 ```bash
-pip install -r requirements.txt
+uv pip install -r requirements.txt
 ```
 
-### 5. Run the Application
+### 6. Run the Application
 ```bash
 python src/main.py
 ```
 
-### 6. Deactivate Virtual Environment
+### 7. Deactivate Virtual Environment
 ```bash
 deactivate
 ```
