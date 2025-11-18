@@ -21,6 +21,7 @@ Thumbs.db
 dist/
 build/
 *.egg-info/
+*.db
 
 # Flet build output (optional)
 flet_build/
