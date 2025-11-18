@@ -1,0 +1,35 @@
+import sqlite3
+
+class SQLiteDB:
+    def __init__(self, db_name: str = "tabung.db") -> None:
+        self.db_name = db_name
+        self.create_tables()
+
+    def get_connection(self) -> sqlite3.Connection:
+        return sqlite3.connect(self.db_name)
+
+    def create_tables(self) -> None:
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                user_id TEXT PRIMARY KEY,
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                name TEXT,
+                is_verified INTEGER DEFAULT 0,
+                is_default INTEGER DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                verified_at DATETIME,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                last_login_at DATETIME
+            )
+        """)
+        
+        conn.commit()
+        conn.close()
+
+# Instance global agar bisa dipakai di file lain
+db = SQLiteDB()
