@@ -3,9 +3,9 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
+from utils.parse import parse_datetime
 
 from models.database import db
-from utils.parse import parse_datetime
 
 
 @dataclass
@@ -20,6 +20,16 @@ class UserModel:
     updated_at: Optional[datetime] = None
     verified_at: Optional[datetime] = None
     last_login_at: Optional[datetime] = None
+
+    @staticmethod
+    def _parse_datetime(value: str | None) -> Optional[datetime]:
+        # Helper untuk mengubah string dari SQLite kembali menjadi object datetime.
+        if value:
+            try:
+                return datetime.fromisoformat(value)
+            except ValueError:
+                return None
+        return None
 
     @staticmethod
     def create(email: str, password_hash: str, name: str) -> Optional["UserModel"]:
