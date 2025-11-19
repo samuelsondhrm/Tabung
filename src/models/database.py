@@ -12,7 +12,7 @@ class SQLiteDB:
         conn = self.get_connection()
         cursor = conn.cursor()
         
-
+        # Add users table
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 user_id TEXT PRIMARY KEY,
@@ -25,6 +25,31 @@ class SQLiteDB:
                 verified_at DATETIME,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 last_login_at DATETIME
+            )
+        """)
+        
+        # Add otp_codes table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS otp_codes (
+                code TEXT PRIMARY KEY,
+                email TEXT NOT NULL,
+                purpose TEXT NOT NULL,
+                issued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                expires_at DATETIME,
+                attempts INTEGER DEFAULT 0,
+                consumed INTEGER DEFAULT 0
+            )
+        """)
+        
+        # Add sessions table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS sessions (
+                session_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                issued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                expired_at DATETIME,
+                revoked INTEGER DEFAULT 0,
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
             )
         """)
         
