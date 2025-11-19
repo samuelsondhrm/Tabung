@@ -60,6 +60,50 @@ class SQLiteDB:
         """
         )
 
+        # Add Profiles Table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS profiles (
+                user_id TEXT PRIMARY KEY,
+                target_savings REAL DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+            )
+        """
+        )
+
+        # Financial Accounts Table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS financial_accounts (
+                account_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL, -- 'Bank', 'E-Wallet', 'Cash'
+                balance REAL DEFAULT 0,
+                account_number TEXT,
+                is_default INTEGER DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+            )
+        """
+        )
+
+        # Categories Table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS categories (
+                category_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL, -- 'Income' atau 'Expense'
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+            )
+        """
+        )
+
         conn.commit()
         conn.close()
 
