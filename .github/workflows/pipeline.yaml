@@ -15,7 +15,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
       - name: Verify uv.lock is Up-to-Date
-        run: uv lock --locked --all-extras
+        run: uv lock --locked
 
       - name: Install Dependencies
         run: uv sync --all-extras --dev
