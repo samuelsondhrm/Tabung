@@ -62,19 +62,15 @@ source .venv/bin/activate
 uv sync --all-extras --dev
 ```
 
+### 6. Install Pre-Commit Hooks
+```bash
+uv run pre-commit install
+```
+
 ### 6. Deactivate Virtual Environment
 ```bash
 deactivate
 ```
-
-## 📥 Adding New Dependencies
-
-```bash
-pip install <package-name>
-pip freeze > requirements.txt
-```
-
-Commit only `requirements.txt`, not the `venv/` folder.
 
 ## 👥 Team Workflow Guidelines
 
