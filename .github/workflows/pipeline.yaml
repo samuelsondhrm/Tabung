@@ -1,0 +1,30 @@
+name: CI Checks with uv
+on: [push, pull_request]
+
+jobs:
+  ci-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python and uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          python-version: '3.12' 
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - name: Verify uv.lock is Up-to-Date
+        run: uv lock --locked --all-extras
+
+      - name: Install Dependencies
+        run: uv sync --all-extras --dev
+
+      - name: Run Formatting Check (ruff)
+        run: uv run ruff format --check .
+
+      - name: Run Linting Checks (ruff)
+        run: uv run ruff check .
+
+      - name: Run Type Checking (pyright)
+        run: uv run pyright .

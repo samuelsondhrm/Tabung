@@ -49,7 +49,7 @@ uv venv .venv --python 3.12
 
 **Windows (PowerShell)**
 ```bash
-.venv\Scripts\Activate.ps1
+.venv\Scripts\activate
 ```
 
 **macOS & Linux**
@@ -59,15 +59,10 @@ source .venv/bin/activate
 
 ### 5. Install Dependencies
 ```bash
-uv pip install -r requirements.txt
+uv sync --all-extras --dev
 ```
 
-### 6. Run the Application
-```bash
-python src/main.py
-```
-
-### 7. Deactivate Virtual Environment
+### 6. Deactivate Virtual Environment
 ```bash
 deactivate
 ```

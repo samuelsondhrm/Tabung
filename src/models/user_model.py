@@ -1,10 +1,12 @@
-from datetime import datetime
 import sqlite3
-from typing import Optional
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
+from typing import Optional
+
 from models.database import db
 from utils.parse import parse_datetime
+
 
 @dataclass
 class UserModel:
@@ -24,15 +26,18 @@ class UserModel:
         user_id = str(uuid.uuid4())
         conn = db.get_connection()
         cursor = conn.cursor()
-        
+
         try:
-            cursor.execute("""
+            cursor.execute(
+                """
                 INSERT INTO users (
                     user_id, email, password_hash, name, 
                     created_at, is_verified, is_default
                 )
                 VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, 0, 0)
-            """, (user_id, email, password_hash, name))
+            """,
+                (user_id, email, password_hash, name),
+            )
             conn.commit()
 
             return UserModel(
@@ -40,9 +45,9 @@ class UserModel:
                 email=email,
                 password_hash=password_hash,
                 name=name,
-                created_at=datetime.now()
+                created_at=datetime.now(),
             )
-            
+
         except sqlite3.IntegrityError:
             # Biasanya kena unique constraint pada email
             return None
@@ -51,19 +56,18 @@ class UserModel:
             return None
         finally:
             conn.close()
-            
-            
+
     @staticmethod
     def find_by_email(email: str) -> Optional["UserModel"]:
         conn = db.get_connection()
         cursor = conn.cursor()
-        
+
         try:
             cursor.execute("SELECT * FROM users WHERE email = ?", (email,))
             row = cursor.fetchone()
         finally:
             conn.close()
-        
+
         if row:
             return UserModel(
                 user_id=row[0],
@@ -75,7 +79,7 @@ class UserModel:
                 created_at=parse_datetime(row[6]),
                 verified_at=parse_datetime(row[7]),
                 updated_at=parse_datetime(row[8]),
-                last_login_at=parse_datetime(row[9])
+                last_login_at=parse_datetime(row[9]),
             )
         return None
 
@@ -83,33 +87,38 @@ class UserModel:
         conn = db.get_connection()
         cursor = conn.cursor()
         now = datetime.now()
-        
+
         try:
-            cursor.execute("""
+            cursor.execute(
+                """
                 UPDATE users 
                 SET last_login_at = ?, updated_at = ? 
                 WHERE user_id = ?
-            """, (now, now, self.user_id))
+            """,
+                (now, now, self.user_id),
+            )
             conn.commit()
-            
+
             self.last_login_at = now
         finally:
             conn.close()
 
     def update_password(self, new_hash: str) -> bool:
-
         conn = db.get_connection()
         cursor = conn.cursor()
         now = datetime.now()
 
         try:
-            cursor.execute("""
+            cursor.execute(
+                """
                 UPDATE users 
                 SET password_hash = ?, updated_at = ? 
                 WHERE user_id = ?
-            """, (new_hash, now, self.user_id))
+            """,
+                (new_hash, now, self.user_id),
+            )
             conn.commit()
-            
+
             self.password_hash = new_hash
             self.updated_at = now
             return True
@@ -121,12 +130,14 @@ class UserModel:
     def rename(self, new_name: str) -> None:
         if self.name == new_name:
             return
-            
+
         conn = db.get_connection()
         cursor = conn.cursor()
-        
+
         try:
-            cursor.execute("UPDATE users SET name = ? WHERE user_id = ?", (new_name, self.user_id))
+            cursor.execute(
+                "UPDATE users SET name = ? WHERE user_id = ?", (new_name, self.user_id)
+            )
             conn.commit()
             self.name = new_name
         finally:
