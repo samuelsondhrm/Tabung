@@ -1,5 +1,6 @@
 import sqlite3
 
+
 class SQLiteDB:
     def __init__(self, db_name: str = "tabung.db") -> None:
         self.db_name = db_name
@@ -11,7 +12,7 @@ class SQLiteDB:
     def create_tables(self) -> None:
         conn = self.get_connection()
         cursor = conn.cursor()
-        
+
         # Add users table
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS users (
@@ -27,7 +28,7 @@ class SQLiteDB:
                 last_login_at DATETIME
             )
         """)
-        
+
         # Add otp_codes table
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS otp_codes (
@@ -40,7 +41,7 @@ class SQLiteDB:
                 consumed INTEGER DEFAULT 0
             )
         """)
-        
+
         # Add sessions table
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS sessions (
@@ -52,9 +53,10 @@ class SQLiteDB:
                 FOREIGN KEY (user_id) REFERENCES users(user_id)
             )
         """)
-        
+
         conn.commit()
         conn.close()
+
 
 # Instance global agar bisa dipakai di file lain
 db = SQLiteDB()

@@ -49,7 +49,7 @@ uv venv .venv --python 3.12
 
 **Windows (PowerShell)**
 ```bash
-.venv\Scripts\Activate.ps1
+.venv\Scripts\activate
 ```
 
 **macOS & Linux**
@@ -59,27 +59,18 @@ source .venv/bin/activate
 
 ### 5. Install Dependencies
 ```bash
-uv pip install -r requirements.txt
+uv sync --all-extras --dev
 ```
 
-### 6. Run the Application
+### 6. Install Pre-Commit Hooks
 ```bash
-python src/main.py
+uv run pre-commit install
 ```
 
-### 7. Deactivate Virtual Environment
+### 6. Deactivate Virtual Environment
 ```bash
 deactivate
 ```
-
-## 📥 Adding New Dependencies
-
-```bash
-pip install <package-name>
-pip freeze > requirements.txt
-```
-
-Commit only `requirements.txt`, not the `venv/` folder.
 
 ## 👥 Team Workflow Guidelines
 

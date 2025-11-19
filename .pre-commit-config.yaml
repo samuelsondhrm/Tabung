@@ -1,0 +1,17 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.1.6 
+    hooks:
+      - id: ruff
+        name: Ruff Linting Check
+        args: [ --fix ] 
+
+      - id: ruff-format
+        name: Ruff Code Formatting
+        
+  - repo: https://github.com/RobertCraigie/pyright-python
+    rev: v1.1.341 
+    hooks:
+      - id: pyright
+        name: Pyright Type Checking
+        
