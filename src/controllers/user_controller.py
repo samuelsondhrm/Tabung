@@ -1,6 +1,8 @@
-from typing import Dict, Any
+from typing import Any, Dict
+
 from models.user_model import UserModel
 from utils.password_hasher import PasswordHasher
+
 
 class UserController:
     def register_user(self, user_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -21,11 +23,11 @@ class UserController:
 
         if new_user:
             return {
-                "success": True, 
-                "message": "Registrasi berhasil.", 
-                "data": new_user
+                "success": True,
+                "message": "Registrasi berhasil.",
+                "data": new_user,
             }
-        
+
         return {"success": False, "message": "Gagal mendaftarkan user."}
 
     def login(self, email: str, raw_password: str) -> Dict[str, Any]:
@@ -40,18 +42,16 @@ class UserController:
 
         if is_valid:
             user.mark_login()
-            return {
-                "success": True, 
-                "message": "Login berhasil.", 
-                "data": user
-            }
-        
+            return {"success": True, "message": "Login berhasil.", "data": user}
+
         return {"success": False, "message": "Email atau password salah."}
 
-    def change_password(self, email: str, old_password: str, new_password: str) -> Dict[str, Any]:
+    def change_password(
+        self, email: str, old_password: str, new_password: str
+    ) -> Dict[str, Any]:
         user = UserModel.find_by_email(email)
         if not user:
-             return {"success": False, "message": "User tidak ditemukan."}
+            return {"success": False, "message": "User tidak ditemukan."}
 
         if not PasswordHasher.verify_password(old_password, user.password_hash):
             return {"success": False, "message": "Password lama salah."}
@@ -63,5 +63,5 @@ class UserController:
 
         if user.update_password(new_hashed):
             return {"success": True, "message": "Password berhasil diubah."}
-        
+
         return {"success": False, "message": "Gagal mengubah password."}
