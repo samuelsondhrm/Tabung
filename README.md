@@ -24,6 +24,7 @@ This project follows an MVC-inspired architecture based on the Software Design D
 - `src/controllers/` – use-case logic that connects the views with the models
 - `src/models/` – data representation and SQLite database access
 - `src/services/` – technical utilities such as OTP generation, email handling, and password hashing
+- `src/dto/` – data transfer objects used to pass structured data between layers
 - `doc/` – implementation documentation and UI screenshots for reporting
 - `img/` – visual assets such as icons or images used by the application
 
