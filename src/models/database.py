@@ -104,6 +104,28 @@ class SQLiteDB:
         """
         )
 
+        # Transactions Table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS transactions (
+                transaction_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                account_id TEXT NOT NULL,
+                category_id TEXT NOT NULL,
+                type TEXT NOT NULL, -- 'Income' or 'Expense'
+                amount REAL NOT NULL,
+                note TEXT,
+                date TEXT NOT NULL,
+                time TEXT NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+                FOREIGN KEY (user_id) REFERENCES users(user_id),
+                FOREIGN KEY (account_id) REFERENCES financial_accounts(account_id),
+                FOREIGN KEY (category_id) REFERENCES categories(category_id)
+            )
+        """
+        )
+
         conn.commit()
         conn.close()
 
