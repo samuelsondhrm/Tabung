@@ -1,6 +1,19 @@
+from __future__ import annotations
+
+import argparse
+
+import flet as ft
+
+from controllers.profile_controller import ProfileController
 from controllers.user_controller import UserController
 from models.database import db
-from controllers.profile_controller import ProfileController
+from views import theme
+from views.dashboard_view import build_dashboard_view
+from views.login_view import build_login_view
+from views.otp_verification_view import build_otp_view
+from views.registration_view import build_registration_view
+from views.reports_view import build_reports_view
+from views.transactions_view import build_transactions_view
 
 
 def run_test():
@@ -141,14 +154,84 @@ def run_test():
         print(f"     Gagal: {res_profile['message']}")
 
 
+def uc03_test_app(page: ft.Page):
+    """
+    Lightweight Flet app shell to test the current UI state (Use Case 03 flows).
+    Run with: python src/main.py --ui
+    """
+
+    page.title = "Tabung • UC03 Demo"
+    page.theme_mode = ft.ThemeMode.LIGHT
+    page.bgcolor = theme.CREAM
+    page.scroll = ft.ScrollMode.AUTO
+    page.update()
+
+    def _build_view_for(route: str) -> ft.View:
+        user_id = page.session.get("user_id")
+        # Public routes
+        if route in ("/", "/login"):
+            return build_login_view(page)
+        if route == "/register":
+            return build_registration_view(page)
+        if route == "/otp":
+            return build_otp_view(page, page.session.get("pending_email"))
+
+        # Protected routes
+        if not user_id:
+            # Redirect to login while keeping navigation stack sane
+            page.go("/")
+            return build_login_view(page)
+        if route == "/dashboard":
+            return build_dashboard_view(page, user_id)
+        if route == "/transactions":
+            return build_transactions_view(page, user_id)
+        if route == "/reports":
+            return build_reports_view(page, user_id)
+
+        # Fallback
+        page.go("/")
+        return build_login_view(page)
+
+    def route_change(e: ft.RouteChangeEvent):
+        view = _build_view_for(e.route)
+        page.views.clear()
+        page.views.append(view)
+        page.update()
+
+    def view_pop(_):
+        if page.views:
+            page.views.pop()
+        top_route = page.views[-1].route if page.views else None
+        target: str = top_route or "/"
+        page.go(target)
+
+    page.on_route_change = route_change
+    page.on_view_pop = view_pop
+    initial_route = page.route if page.route else "/"
+    page.go(initial_route)
+
+
 if __name__ == "__main__":
-    try:
-        run_test()
-    except ImportError as e:
-        print(
-            "Error Import: Pastikan Anda menjalankan script dari root folder project."
-        )
-        print(f"Detail: {e}")
-        print("Contoh command: python src/main.py")
-    except Exception as e:
-        print(f"Terjadi Error Tak Terduga: {e}")
+    parser = argparse.ArgumentParser(
+        description="Tabung entrypoint. Use --ui to run the Flet demo app (UC03)."
+    )
+    parser.add_argument(
+        "--ui",
+        action="store_true",
+        help="Jalankan Flet UI demo (ft.app target=uc03_test_app).",
+    )
+    args = parser.parse_args()
+
+    if args.ui:
+        ft.app(target=uc03_test_app)
+    else:
+        try:
+            run_test()
+        except ImportError as e:
+            print(
+                "Error Import: Pastikan Anda menjalankan script dari root folder project."
+            )
+            print(f"Detail: {e}")
+            print("Contoh command: python src/main.py")
+        except Exception as e:
+            print(f"Terjadi Error Tak Terduga: {e}")
