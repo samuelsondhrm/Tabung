@@ -6,9 +6,8 @@ import flet as ft
 
 from controllers.profile_controller import ProfileController
 from controllers.user_controller import UserController
-from models.database import db
-from controllers.profile_controller import ProfileController
 from controllers.report_controller import ReportController
+from models.database import db
 from views import theme
 from views.dashboard_view import build_dashboard_view
 from views.login_view import build_login_view
