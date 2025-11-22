@@ -114,6 +114,21 @@ def build_login_view(page: ft.Page) -> ft.View:
         error_text.value = ""
         page.go("/dashboard")
 
+    signup_text = ft.Text(
+        "Sign up",
+        weight=ft.FontWeight.BOLD,
+        color=theme.PRIMARY_GREEN,
+    )
+
+    signup_btn = ft.TextButton(
+        content=signup_text,
+        on_click=lambda _: page.go("/register"),
+        style=ft.ButtonStyle(
+            padding=0,
+            overlay_color="transparent",
+        ),
+    )
+
     def on_signup_hover(e: ft.HoverEvent):
         signup_text.style = ft.TextStyle(
             decoration=ft.TextDecoration.UNDERLINE if e.data == "true" else None,
@@ -122,23 +137,7 @@ def build_login_view(page: ft.Page) -> ft.View:
         )
         page.update()
 
-    def on_signup_click(_):
-        page.go("/register")
-
-    signup_text = ft.Text(
-        "Sign up",
-        style=ft.TextStyle(
-            weight=ft.FontWeight.BOLD,
-            color=theme.PRIMARY_GREEN,
-        ),
-    )
-
-    signup_link = ft.GestureDetector(
-        on_tap=on_signup_click,
-        on_hover=on_signup_hover,
-        mouse_cursor=ft.MouseCursor.CLICK,
-        content=signup_text,
-    )
+    signup_btn.on_hover = on_signup_hover
 
     form = ft.Container(
         expand=True,
@@ -183,7 +182,7 @@ def build_login_view(page: ft.Page) -> ft.View:
                 ft.Row(
                     [
                         ft.Text("Don't have an account?", color=theme.TEXT_DARK),
-                        signup_link,
+                        signup_btn,
                     ],
                     alignment=ft.MainAxisAlignment.CENTER,
                     spacing=6,
