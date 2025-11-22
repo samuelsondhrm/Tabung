@@ -6,25 +6,71 @@ from views import theme
 from views.auth_utils import auth_service
 
 
-def _auth_hero(title: str, subtitle: str) -> ft.Container:
+def _auth_hero(
+    title: str,
+    subtitle: str,
+    logo_src: str | None = None,
+    hero_bg_src: str | None = None,
+) -> ft.Container:
+    if hero_bg_src:
+        bg_layer = ft.Container(
+            expand=True,
+            alignment=ft.alignment.center,
+            content=ft.Image(
+                src=hero_bg_src,
+                fit=ft.ImageFit.COVER,
+                expand=True,
+                width=float("inf"),
+                height=float("inf"),
+            ),
+        )
+    else:
+        bg_layer = ft.Container(
+            expand=True,
+            gradient=ft.LinearGradient(
+                colors=["#12372A", "#560319", "#0B3B2F"],
+                begin=ft.alignment.top_left,
+                end=ft.alignment.bottom_right,
+            ),
+        )
+
+    if logo_src:
+        logo_layer = ft.Image(src=logo_src, height=40, fit=ft.ImageFit.CONTAIN)
+    else:
+        logo_layer = ft.Text(
+            "Tabung", size=28, weight=ft.FontWeight.BOLD, color="white"
+        )
+
     return ft.Container(
         expand=True,
         border_radius=theme.RADIUS,
-        gradient=ft.LinearGradient(
-            colors=["#12372A", "#560319", "#0B3B2F"],
-            begin=ft.alignment.top_left,
-            end=ft.alignment.bottom_right,
-        ),
-        padding=30,
-        content=ft.Column(
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        content=ft.Stack(
             [
-                ft.Text("Tabung", size=28, weight=ft.FontWeight.BOLD, color="white"),
-                ft.Text("Tracker Budget dan Keuangan", color="white70"),
-                ft.Container(height=20),
-                ft.Text(title, size=38, weight=ft.FontWeight.BOLD, color="white"),
-                ft.Text(subtitle, color="white", size=16),
+                bg_layer,
+                ft.Container(
+                    padding=30,
+                    content=ft.Column(
+                        [
+                            ft.Column([logo_layer], spacing=4),
+                            ft.Column(
+                                [
+                                    ft.Text(
+                                        title,
+                                        size=38,
+                                        weight=ft.FontWeight.BOLD,
+                                        color="white",
+                                    ),
+                                    ft.Text(subtitle, color="white", size=16),
+                                ],
+                                spacing=8,
+                            ),
+                        ],
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        expand=True,
+                    ),
+                ),
             ],
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             expand=True,
         ),
     )
@@ -36,6 +82,7 @@ def build_login_view(page: ft.Page) -> ft.View:
         prefix_icon=ft.icons.EMAIL_OUTLINED,
         border_radius=theme.RADIUS,
         bgcolor="white",
+        height=56,
     )
     password_field = ft.TextField(
         label="Password",
@@ -44,6 +91,7 @@ def build_login_view(page: ft.Page) -> ft.View:
         password=True,
         can_reveal_password=True,
         bgcolor="white",
+        height=56,
     )
     remember_me = ft.Checkbox(label="Remember me")
     error_text = ft.Text("", color=theme.EXPENSE_COLOR)
@@ -66,16 +114,43 @@ def build_login_view(page: ft.Page) -> ft.View:
         error_text.value = ""
         page.go("/dashboard")
 
+    def on_signup_hover(e: ft.HoverEvent):
+        signup_text.style = ft.TextStyle(
+            decoration=ft.TextDecoration.UNDERLINE if e.data == "true" else None,
+            weight=ft.FontWeight.BOLD,
+            color=theme.PRIMARY_GREEN,
+        )
+        page.update()
+
+    def on_signup_click(_):
+        page.go("/register")
+
+    signup_text = ft.Text(
+        "Sign up",
+        style=ft.TextStyle(
+            weight=ft.FontWeight.BOLD,
+            color=theme.PRIMARY_GREEN,
+        ),
+    )
+
+    signup_link = ft.GestureDetector(
+        on_tap=on_signup_click,
+        on_hover=on_signup_hover,
+        mouse_cursor=ft.MouseCursor.CLICK,
+        content=signup_text,
+    )
+
     form = ft.Container(
         expand=True,
         padding=40,
         bgcolor=theme.CREAM,
         border_radius=theme.RADIUS,
+        alignment=ft.alignment.center,
         content=ft.Column(
             [
                 ft.Text(
                     "Welcome Back,",
-                    size=34,
+                    size=42,
                     weight=ft.FontWeight.BOLD,
                     color=theme.MAROON,
                 ),
@@ -107,37 +182,47 @@ def build_login_view(page: ft.Page) -> ft.View:
                 error_text,
                 ft.Row(
                     [
-                        ft.Text("Don't have an account?"),
-                        ft.TextButton(
-                            "Sign up", on_click=lambda _: page.go("/register")
-                        ),
-                    ]
+                        ft.Text("Don't have an account?", color=theme.TEXT_DARK),
+                        signup_link,
+                    ],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    spacing=6,
                 ),
             ],
             spacing=18,
+            alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         ),
     )
 
-    body = ft.ResponsiveRow(
+    body = ft.Row(
         [
-            ft.Container(content=form, col={"sm": 12, "md": 6}),
+            ft.Container(content=form, expand=True),
             ft.Container(
                 content=_auth_hero(
                     "Plan today,\nTrack wisely,\nThrive tomorrow.",
-                    "Your modern way to monitor and grow your money.",
+                    "Your modern way to track, plan, and grow your money — all in one trusted app.",
+                    logo_src="img/logo-white.png",  # placeholder logo
+                    hero_bg_src="img/login-bg.png",  # placeholder image gradient
                 ),
-                col={"sm": 12, "md": 6},
-                height=500,
+                expand=True,
             ),
         ],
+        expand=True,
         spacing=20,
-        run_spacing=20,
+        vertical_alignment=ft.CrossAxisAlignment.STRETCH,
     )
 
     return ft.View(
         route="/",
         bgcolor=theme.CREAM,
-        controls=[ft.Container(padding=40, content=body)],
+        controls=[
+            ft.Container(
+                padding=40,
+                content=body,
+                expand=True,
+            )
+        ],
     )
 
 

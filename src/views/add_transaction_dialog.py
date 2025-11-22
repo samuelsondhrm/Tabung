@@ -87,12 +87,14 @@ def open_add_transaction_dialog(
         bgcolor="white",
         disabled=not accounts_data,
     )
+
     date_field = ft.TextField(
         label="Date",
         hint_text="YYYY-MM-DD",
         border_radius=theme.RADIUS,
         bgcolor="white",
         value=datetime.now().strftime("%Y-%m-%d"),
+        dense=True,
     )
     time_field = ft.TextField(
         label="Time",
@@ -100,14 +102,19 @@ def open_add_transaction_dialog(
         border_radius=theme.RADIUS,
         bgcolor="white",
         value=datetime.now().strftime("%H:%M"),
+        dense=True,
     )
+
     note_field = ft.TextField(
-        label="Note",
+        label="Notes",
         hint_text="Insert your notes here",
         multiline=True,
+        min_lines=2,
+        max_lines=3,
         border_radius=theme.RADIUS,
         bgcolor="white",
     )
+
     error_text = ft.Text("", color=theme.EXPENSE_COLOR)
     dialog: ft.AlertDialog | None = None
 
@@ -155,6 +162,7 @@ def open_add_transaction_dialog(
             time_str=time_field.value or "",
             note=note_field.value or "",
         )
+
         if not result["success"]:
             error_text.value = result["message"]
             page.update()
@@ -164,8 +172,10 @@ def open_add_transaction_dialog(
             dialog.open = False
         if on_success_reload:
             on_success_reload()
+
         page.snack_bar = ft.SnackBar(
-            ft.Text("Transaction added."), bgcolor=theme.PRIMARY_GREEN
+            ft.Text("Transaction added."),
+            bgcolor=theme.PRIMARY_GREEN,
         )
         page.snack_bar.open = True
         page.update()
@@ -174,6 +184,14 @@ def open_add_transaction_dialog(
         if dialog:
             dialog.open = False
         page.update()
+
+    date_time_row = ft.Row(
+        [
+            ft.Container(expand=2, content=date_field),  # date lebih lebar
+            ft.Container(expand=1, content=time_field),  # time lebih kecil
+        ],
+        spacing=12,
+    )
 
     dialog = ft.AlertDialog(
         modal=True,
@@ -195,34 +213,31 @@ def open_add_transaction_dialog(
                     tx_type_radio,
                     amount_field,
                     amount_error,
-                    ft.Row([date_field, time_field], spacing=12),
+                    date_time_row,
                     category_dropdown,
                     account_dropdown,
                     note_field,
                     error_text,
-                    ft.Row(
-                        [
-                            ft.TextButton("Cancel", on_click=cancel_clicked),
-                            ft.ElevatedButton(
-                                "Submit",
-                                bgcolor=theme.PRIMARY_GREEN,
-                                color="white",
-                                style=ft.ButtonStyle(
-                                    shape=ft.RoundedRectangleBorder(radius=theme.RADIUS)
-                                ),
-                                on_click=submit_clicked,
-                            ),
-                        ],
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    ),
                 ],
                 tight=True,
                 spacing=12,
             ),
         ),
+        actions=[
+            ft.TextButton("Cancel", on_click=cancel_clicked),
+            ft.ElevatedButton(
+                "Submit",
+                bgcolor=theme.PRIMARY_GREEN,
+                color="white",
+                style=ft.ButtonStyle(
+                    shape=ft.RoundedRectangleBorder(radius=theme.RADIUS)
+                ),
+                on_click=submit_clicked,
+            ),
+        ],
+        actions_alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
     )
 
-    assert dialog is not None
     page.dialog = dialog
     dialog.open = True
     page.update()
