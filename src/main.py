@@ -6,6 +6,7 @@ import flet as ft
 
 from controllers.profile_controller import ProfileController
 from controllers.user_controller import UserController
+from controllers.report_controller import ReportController
 from models.database import db
 from views import theme
 from views.dashboard_view import build_dashboard_view
@@ -152,6 +153,86 @@ def run_test():
         )
     else:
         print(f"     Gagal: {res_profile['message']}")
+
+    print("-" * 30)
+    # --- TEST 7: REKAPITULASI KEUANGAN (USE CASE 4) ---
+    print("[TEST 7] Testing Use Case 4: Melihat Rekapitulasi (Report)")
+
+    from controllers.transaction_controller import TransactionController
+
+    tx_ctrl = TransactionController()
+
+    # 1. AMBIL ID YANG VALID TERLEBIH DAHULU
+    user_accounts = tx_ctrl.get_user_accounts(current_user_id)
+    profile_ctrl.add_custom_category(current_user_id, "Gaji Utama", "Income")
+    user_income_cats = tx_ctrl.get_user_categories(current_user_id, "Income")
+    user_expense_cats = tx_ctrl.get_user_categories(current_user_id, "Expense")
+
+    if user_accounts and user_income_cats and user_expense_cats:
+        acc_id = user_accounts[0]["account_id"]  # Ambil ID akun pertama
+        inc_cat_id = user_income_cats[0]["category_id"]  # Ambil ID kategori Income
+        exp_cat_id = user_expense_cats[0][
+            "category_id"
+        ]  # Ambil ID kategori Expense (Jajan Kopi)
+
+        # 2. INPUT INCOME (Perbaiki Tanggal & ID)
+        print("   > Menambah Income (Gaji)...")
+        tx_ctrl.add_transaction(
+            user_id=current_user_id,
+            tx_type="Income",
+            amount_str="15000000",
+            category_id=inc_cat_id,
+            account_id=acc_id,
+            date_str="2025-11-01",
+            time_str="09:00",
+            note="Gaji November",
+        )
+
+        # 3. INPUT EXPENSES
+        print("   > Menambah Expense (Jajan)...")
+        tx_ctrl.add_transaction(
+            current_user_id,
+            "Expense",
+            "50000",
+            exp_cat_id,
+            acc_id,
+            "2025-11-20",
+            "12:00",
+            "Makan Siang",
+        )
+        tx_ctrl.add_transaction(
+            current_user_id,
+            "Expense",
+            "25000",
+            exp_cat_id,
+            acc_id,
+            "2025-11-21",
+            "18:00",
+            "Makan Malam",
+        )
+
+    # --- MULAI TEST REPORT ---
+    report_ctrl = ReportController()
+
+    print("   > Mengambil Laporan (Bulan Ini)")
+    res_report = report_ctrl.view_summary(current_user_id)
+
+    if res_report["success"]:
+        data = res_report["data"]
+        stats = data["statistics"]
+        savings = data["savings_goal"]
+
+        print(f"     [STATS] Income : Rp {stats['total_income']:,.2f}")
+        print(f"     [STATS] Expense: Rp {stats['total_expense']:,.2f}")
+        print(f"     [STATS] Net    : Rp {stats['net_balance']:,.2f}")
+        print(f"     [SAVINGS] Target : Rp {savings['target']:,.2f}")
+        print(
+            f"     [SAVINGS] Progress: {savings['progress_percent']}% ({savings['status']})"
+        )
+
+        print(f"     [CHARTS] Dist. Expense: {data['charts']['expense_by_category']}")
+    else:
+        print(f"     Gagal: {res_report['message']}")
 
 
 def uc03_test_app(page: ft.Page):
