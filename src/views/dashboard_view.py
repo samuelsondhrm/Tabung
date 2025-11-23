@@ -1,8 +1,8 @@
-# src/views/dashboard_view.py
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List
+from datetime import date, datetime, timedelta
+from typing import Any, Dict, List, Tuple
 
 import flet as ft
 
@@ -12,6 +12,9 @@ from models.database import db
 from views import theme
 from views.add_transaction_dialog import open_add_transaction_dialog
 from views.main_layout import build_main_layout
+
+REPORTS_CARD_HEIGHT = 380
+SIDE_CARD_HEIGHT = (REPORTS_CARD_HEIGHT - theme.GAP) / 2
 
 
 @dataclass
@@ -23,21 +26,17 @@ class Summary:
     def balance(self) -> float:
         return self.income - self.expense
 
-    @property
-    def savings_rate(self) -> float:
-        if self.income == 0:
-            return 0.0
-        return max(self.balance / self.income, 0)
 
-
-def _load_summary(user_id: str) -> Summary:
+def _load_summary_last_30d(user_id: str) -> Summary:
     conn = db.get_connection()
     cursor = conn.cursor()
     try:
         cursor.execute(
             """
-            SELECT type, SUM(amount) FROM transactions
+            SELECT type, SUM(amount) 
+            FROM transactions
             WHERE user_id = ?
+              AND date >= date('now', '-30 day')
             GROUP BY type
             """,
             (user_id,),
@@ -45,92 +44,476 @@ def _load_summary(user_id: str) -> Summary:
         summary = Summary()
         for tx_type, total in cursor.fetchall():
             if tx_type == "Income":
-                summary.income = total or 0
+                summary.income = float(total or 0)
             else:
-                summary.expense = total or 0
+                summary.expense = float(total or 0)
         return summary
     finally:
         conn.close()
 
 
-def _period_selector(selected: str = "30d") -> ft.Row:
-    chips = []
-    for label in ["Today", "7d", "30d", "Custom"]:
-        active = label == selected
-        chips.append(
-            ft.Container(
-                content=ft.Text(
-                    label,
-                    weight=ft.FontWeight.BOLD if active else ft.FontWeight.NORMAL,
-                    color="white" if active else theme.TEXT_DARK,
-                ),
-                bgcolor=theme.PRIMARY_GREEN if active else "#E0D5C2",
-                border_radius=30,
-                padding=ft.padding.symmetric(8, 16),
-            )
+def _load_summary_prev_30d(user_id: str) -> Summary:
+    conn = db.get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            """
+            SELECT type, SUM(amount)
+            FROM transactions
+            WHERE user_id = ?
+              AND date BETWEEN date('now', '-60 day') AND date('now', '-31 day')
+            GROUP BY type
+            """,
+            (user_id,),
         )
-    return ft.Row(chips, spacing=6)
+        summary = Summary()
+        for tx_type, total in cursor.fetchall():
+            if tx_type == "Income":
+                summary.income = float(total or 0)
+            else:
+                summary.expense = float(total or 0)
+        return summary
+    finally:
+        conn.close()
 
 
-def _metric_card(title: str, value: str, badge: str, badge_color: str) -> ft.Control:
+def _load_daily_expense_last_30d(user_id: str) -> List[Tuple[date, float]]:
+    conn = db.get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            """
+            SELECT date, SUM(amount)
+            FROM transactions
+            WHERE user_id = ?
+              AND type = 'Expense'
+              AND date >= date('now', '-30 day')
+            GROUP BY date
+            ORDER BY date ASC
+            """,
+            (user_id,),
+        )
+        rows = cursor.fetchall()
+        by_date = {
+            datetime.strptime(d, "%Y-%m-%d").date(): float(t or 0) for d, t in rows
+        }
+
+        today = date.today()
+        start = today - timedelta(days=29)
+        result: List[Tuple[date, float]] = []
+        for i in range(30):
+            day = start + timedelta(days=i)
+            result.append((day, by_date.get(day, 0.0)))
+        return result
+    finally:
+        conn.close()
+
+
+def _monthly_card(
+    page: ft.Page,
+    title: str,
+    amount: float,
+    delta_pct: float,
+    is_income: bool,
+    logo_src: str,
+    description: str,
+) -> ft.Container:
+    sign = "+" if delta_pct >= 0 else "-"
+    pct_text = f"{sign}{abs(delta_pct) * 100:.0f}%"
+    arrow_icon = ft.icons.ARROW_UPWARD if delta_pct >= 0 else ft.icons.ARROW_DOWNWARD
+    badge_bg = theme.MAROON
+
+    delta_badge = ft.Container(
+        content=ft.Row(
+            [
+                ft.Icon(arrow_icon, size=12, color="white"),
+                ft.Text(pct_text, size=11, color="white", weight=ft.FontWeight.BOLD),
+            ],
+            spacing=4,
+            tight=True,
+        ),
+        bgcolor=badge_bg,
+        border_radius=20,
+        padding=ft.padding.symmetric(horizontal=8, vertical=4),
+    )
+
+    logo_box_size = 52
+    logo_box = ft.Container(
+        width=logo_box_size,
+        height=logo_box_size,
+        border_radius=theme.RADIUS,
+        bgcolor=theme.LIGHT_CREAM,
+        alignment=ft.alignment.center,
+        margin=ft.margin.only(right=8),
+        content=ft.Image(src=logo_src, fit=ft.ImageFit.CONTAIN),
+    )
+
+    stats_text = ft.Column(
+        [
+            ft.Text(
+                "Statistics",
+                size=14,
+                weight=ft.FontWeight.BOLD,
+                color=theme.TEXT_DARK,
+            ),
+            ft.Text(
+                description,
+                size=12,
+                color=theme.TEXT_DARK,
+                opacity=0.7,
+                max_lines=3,
+            ),
+        ],
+        spacing=4,
+        expand=True,
+    )
+
+    view_more_btn = ft.OutlinedButton(
+        "View more",
+        height=40,
+        on_click=lambda _: page.go("/reports"),
+        style=ft.ButtonStyle(
+            shape=ft.RoundedRectangleBorder(radius=theme.RADIUS),
+            side=ft.BorderSide(color=theme.MAROON, width=1.2),
+            color=theme.TEXT_DARK,
+            padding=ft.padding.symmetric(vertical=10, horizontal=18),
+        ),
+    )
+
     return theme.card_container(
-        ft.Text(title, size=16, color=theme.TEXT_DARK),
-        ft.Text(value, size=26, weight=ft.FontWeight.BOLD, color=theme.TEXT_DARK),
-        ft.Container(
-            content=ft.Text(badge, color="white", size=12),
-            bgcolor=badge_color,
-            border_radius=20,
-            padding=ft.padding.symmetric(6, 10),
+        ft.Row(
+            [
+                ft.Text(title, size=13, color=theme.TEXT_DARK, opacity=0.7),
+                delta_badge,
+            ],
+            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        ),
+        ft.Text(
+            theme.format_currency(amount),
+            size=28,
+            weight=ft.FontWeight.BOLD,
+            color=theme.TEXT_DARK,
+        ),
+        ft.Divider(height=1, color="#D9D2C3"),
+        ft.Row(
+            [logo_box, stats_text, view_more_btn],
+            spacing=18,
+            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
         ),
         expand=True,
     )
 
 
-def _build_recent_table(data: List[Dict[str, Any]]) -> ft.DataTable:
-    rows = [
-        ft.DataRow(
-            cells=[
-                ft.DataCell(ft.Text(d["transaction_id"][:10])),
-                ft.DataCell(ft.Text(d["date"])),
-                ft.DataCell(ft.Text(d["time"])),
-                ft.DataCell(ft.Text(d["category"])),
-                ft.DataCell(ft.Text(d["note"] or "")),
-                ft.DataCell(ft.Text(d["method"])),
-                ft.DataCell(
-                    ft.Text(
-                        d["type"],
-                        color=theme.EXPENSE_COLOR
-                        if d["type"] == "Expense"
-                        else theme.INCOME_COLOR,
-                        weight=ft.FontWeight.BOLD,
-                    )
-                ),
-                ft.DataCell(
-                    ft.Text(
-                        theme.format_currency(
-                            float(d.get("amount", 0) or 0)  # ensure numeric for display
-                        )
-                    )
-                ),
-            ]
+def _build_line_chart(
+    daily_expenses: List[Tuple[date, float]],
+    height: int = REPORTS_CARD_HEIGHT,
+) -> ft.Container:
+    spots = [
+        ft.LineChartDataPoint(
+            x=i, y=amt, tooltip=f"{d.strftime('%d %b')} | {theme.format_currency(amt)}"
         )
-        for d in data
+        for i, (d, amt) in enumerate(daily_expenses)
     ]
-    return ft.DataTable(
-        columns=[
-            ft.DataColumn(ft.Text("ID")),
-            ft.DataColumn(ft.Text("Date")),
-            ft.DataColumn(ft.Text("Time")),
-            ft.DataColumn(ft.Text("Category")),
-            ft.DataColumn(ft.Text("Note")),
-            ft.DataColumn(ft.Text("Method")),
-            ft.DataColumn(ft.Text("Type")),
-            ft.DataColumn(ft.Text("Amount")),
+
+    chart = ft.LineChart(
+        data_series=[
+            ft.LineChartData(
+                data_points=spots,
+                stroke_width=3,
+                curved=True,
+                color=theme.MAROON,
+            )
         ],
-        rows=rows,
-        heading_row_color=theme.MAROON,
-        column_spacing=20,
-        heading_text_style=ft.TextStyle(color="white", weight=ft.FontWeight.BOLD),
+        min_y=0,
+        left_axis=ft.ChartAxis(
+            labels_size=36,
+            title=ft.Text("Expense (Rp)", size=10, color="#6C5C4F"),
+        ),
+        bottom_axis=ft.ChartAxis(
+            labels=[
+                ft.ChartAxisLabel(
+                    value=i,
+                    label=ft.Text(d.strftime("%d"), size=9, color="#6C5C4F"),
+                )
+                for i, (d, _) in enumerate(daily_expenses)
+                if i % 5 == 0 and i != 0
+            ],
+            labels_size=20,
+            title=ft.Text("Last 30 days", size=10, color="#6C5C4F"),
+        ),
+        expand=True,
+    )
+
+    chart_wrap = ft.Container(
+        expand=True,
+        padding=ft.padding.only(left=10, right=34, top=6, bottom=6),
+        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+        content=chart,
+    )
+
+    inner_height = height - 60
+
+    return ft.Container(
+        height=height,
+        expand=True,
+        content=theme.card_container(
+            ft.Text(
+                "Reports", size=16, weight=ft.FontWeight.BOLD, color=theme.TEXT_DARK
+            ),
+            ft.Container(
+                height=inner_height, content=chart_wrap, alignment=ft.alignment.center
+            ),
+            expand=True,
+        ),
+    )
+
+
+def _budget_overview_card(
+    page: ft.Page, summary: Summary, target: float
+) -> ft.Container:
+    progress = 0 if target == 0 else min(max(summary.balance / target, 0), 1)
+
+    manage_text: ft.Text = ft.Text(
+        "Manage",
+        size=12,
+        color="#6C5C4F",
+        weight=ft.FontWeight.BOLD,
+    )
+
+    def on_manage_hover(e: ft.HoverEvent):
+        manage_text.style = ft.TextStyle(
+            size=12,
+            color="#6C5C4F",
+            weight=ft.FontWeight.BOLD,
+            decoration=ft.TextDecoration.UNDERLINE if e.data == "true" else None,
+        )
+        page.update()
+
+    def go_budget(_):
+        page.go("/reports?tab=budget")
+
+    manage_link = ft.GestureDetector(
+        on_tap=go_budget,
+        on_hover=on_manage_hover,
+        mouse_cursor=ft.MouseCursor.CLICK,
+        content=ft.Container(
+            padding=ft.padding.symmetric(horizontal=2, vertical=2),
+            content=manage_text,
+        ),
+    )
+
+    return ft.Container(
+        height=SIDE_CARD_HEIGHT,
+        content=theme.card_container(
+            ft.Row(
+                [
+                    ft.Text(
+                        "Budgets", weight=ft.FontWeight.BOLD, color=theme.TEXT_DARK
+                    ),
+                    manage_link,
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
+            ft.Column(
+                [
+                    ft.Text(
+                        f"{theme.format_currency(summary.balance)} / {theme.format_currency(target)} ({progress*100:.0f}%)",
+                        color=theme.TEXT_DARK,
+                    ),
+                    ft.ProgressBar(
+                        value=progress, bgcolor="#DDCFC3", color=theme.MAROON
+                    ),
+                ],
+                spacing=6,
+            ),
+            expand=False,
+        ),
+    )
+
+
+def _savings_goals_card(page: ft.Page) -> ft.Container:
+    view_all_text: ft.Text = ft.Text(
+        "View all",
+        size=12,
+        color="#6C5C4F",
+        weight=ft.FontWeight.BOLD,
+    )
+
+    def on_view_all_hover(e: ft.HoverEvent):
+        view_all_text.style = ft.TextStyle(
+            size=12,
+            color="#6C5C4F",
+            weight=ft.FontWeight.BOLD,
+            decoration=ft.TextDecoration.UNDERLINE if e.data == "true" else None,
+        )
+        page.update()
+
+    def go_goals(_):
+        page.go("/reports?tab=saving_goals")
+
+    view_all_link = ft.GestureDetector(
+        on_tap=go_goals,
+        on_hover=on_view_all_hover,
+        mouse_cursor=ft.MouseCursor.CLICK,
+        content=ft.Container(
+            padding=ft.padding.symmetric(horizontal=2, vertical=2),
+            content=view_all_text,
+        ),
+    )
+
+    return ft.Container(
+        height=SIDE_CARD_HEIGHT,
+        content=theme.card_container(
+            ft.Row(
+                [
+                    ft.Text(
+                        "Savings Goals",
+                        weight=ft.FontWeight.BOLD,
+                        color=theme.TEXT_DARK,
+                    ),
+                    view_all_link,
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
+            ft.Text("No goals yet. Add one from Reports page.", color="#6C5C4F"),
+            expand=False,
+        ),
+    )
+
+
+def _build_recent_table(page: ft.Page, data: List[Dict[str, Any]]) -> ft.Container:
+    headers = ["ID", "Date", "Time", "Category", "Note", "Method", "Type", "Amount"]
+
+    header_row = ft.Container(
+        bgcolor=theme.MAROON,
+        padding=ft.padding.symmetric(horizontal=14, vertical=10),
+        border_radius=ft.border_radius.only(
+            top_left=theme.RADIUS, top_right=theme.RADIUS
+        ),
+        content=ft.Row(
+            [
+                *[
+                    ft.Container(
+                        expand=1,
+                        alignment=ft.alignment.center,
+                        content=ft.Text(
+                            h,
+                            color="white",
+                            weight=ft.FontWeight.BOLD,
+                            size=12,
+                            text_align=ft.TextAlign.CENTER,
+                        ),
+                    )
+                    for h in headers
+                ],
+                ft.Container(width=36),
+            ],
+            spacing=6,
+        ),
+    )
+
+    def arrow_cell() -> ft.GestureDetector:
+        icon_box = ft.Container(
+            width=30,
+            height=30,
+            border_radius=15,
+            alignment=ft.alignment.center,
+            bgcolor="transparent",
+            content=ft.Icon(ft.icons.CHEVRON_RIGHT, size=18, color=theme.TEXT_DARK),
+        )
+
+        def on_hover(e: ft.HoverEvent):
+            icon_box.bgcolor = theme.LIGHT_CREAM if e.data == "true" else "transparent"
+            page.update()
+
+        return ft.GestureDetector(
+            on_tap=lambda _: page.go("/transactions"),
+            on_hover=on_hover,
+            mouse_cursor=ft.MouseCursor.CLICK,
+            content=icon_box,
+        )
+
+    rows_controls: List[ft.Control] = []
+    for d in data:
+        amount = float(d.get("amount", 0) or 0)
+        ttype = d.get("type", "")
+        type_color = theme.EXPENSE_COLOR if ttype == "Expense" else theme.INCOME_COLOR
+
+        rows_controls.append(
+            ft.Container(
+                padding=ft.padding.symmetric(horizontal=14, vertical=10),
+                bgcolor=theme.CARD_BG,
+                content=ft.Row(
+                    [
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(d["transaction_id"][:10], size=12),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(d["date"], size=12),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(d["time"], size=12),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(d["category"], size=12),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(d["note"] or "", size=12, max_lines=1),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(d["method"], size=12),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(
+                                ttype,
+                                size=12,
+                                weight=ft.FontWeight.BOLD,
+                                color=type_color,
+                            ),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(theme.format_currency(amount), size=12),
+                        ),
+                        ft.Container(
+                            width=36,
+                            alignment=ft.alignment.center,
+                            content=arrow_cell(),
+                        ),
+                    ],
+                    spacing=6,
+                ),
+            )
+        )
+
+    rows_list = ft.ListView(
+        controls=rows_controls,
+        spacing=0,
+        expand=True,
+        auto_scroll=False,
+    )
+
+    return ft.Container(
+        bgcolor=theme.CARD_BG,
+        border_radius=theme.RADIUS,
+        expand=True,
+        content=ft.Column([header_row, rows_list], spacing=0, expand=True),
     )
 
 
@@ -138,7 +521,10 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
     tx_ctrl = TransactionController()
     profile_ctrl = ProfileController()
 
-    summary = _load_summary(user_id)
+    summary = _load_summary_last_30d(user_id)
+    prev_summary = _load_summary_prev_30d(user_id)
+    daily_exp = _load_daily_expense_last_30d(user_id)
+
     profile_result = profile_ctrl.get_profile_data(user_id)
     target = 0.0
     if profile_result.get("success"):
@@ -147,141 +533,93 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
 
     recent = tx_ctrl.get_user_transactions(user_id, limit=5, page=1)
 
-    metric_cards = ft.ResponsiveRow(
+    header = ft.Column(
         [
-            ft.Container(
-                content=_metric_card(
-                    "Total Income",
-                    theme.format_currency(summary.income),
-                    "+5% vs last month",
-                    theme.INCOME_COLOR,
-                ),
-                col={"sm": 12, "md": 6, "lg": 3},
+            ft.Text(
+                "Dashboard",
+                size=32,
+                weight=ft.FontWeight.BOLD,
+                color=theme.TEXT_DARK,
             ),
-            ft.Container(
-                content=_metric_card(
-                    "Total Expense",
-                    theme.format_currency(summary.expense),
-                    "+3% vs last month",
-                    theme.EXPENSE_COLOR,
-                ),
-                col={"sm": 12, "md": 6, "lg": 3},
-            ),
-            ft.Container(
-                content=_metric_card(
-                    "Net Balance",
-                    theme.format_currency(summary.balance),
-                    "Balance",
-                    theme.DARK_GREEN,
-                ),
-                col={"sm": 12, "md": 6, "lg": 3},
-            ),
-            ft.Container(
-                content=_metric_card(
-                    "Savings Rate",
-                    f"{summary.savings_rate * 100:.0f}%",
-                    "healthy" if summary.savings_rate >= 0.2 else "need attention",
-                    theme.PRIMARY_GREEN,
-                ),
-                col={"sm": 12, "md": 6, "lg": 3},
+            ft.Text(
+                "Tracker Expenses overview (last 30 days)",
+                color=theme.TEXT_DARK,
             ),
         ],
-        run_spacing=20,
+        spacing=2,
     )
 
-    progress = 0 if target == 0 else min(max(summary.balance / target, 0), 1)
-    budget_card = theme.card_container(
-        ft.Row(
-            [
-                ft.Column(
+    def safe_delta(curr: float, prev: float) -> float:
+        if prev == 0:
+            return 0.0 if curr == 0 else 1.0
+        return (curr - prev) / prev
+
+    expense_delta = safe_delta(summary.expense, prev_summary.expense)
+    income_delta = safe_delta(summary.income, prev_summary.income)
+
+    metric_cards = ft.Row(
+        [
+            ft.Container(
+                content=_monthly_card(
+                    page=page,
+                    title="Monthly Expenses",
+                    amount=summary.expense,
+                    delta_pct=expense_delta,
+                    is_income=False,
+                    logo_src="img/expense-logo.png",
+                    description="Seamlessly categorize and monitor your expenses, empowering you to make informed financial decisions.",
+                ),
+                expand=True,
+            ),
+            ft.Container(
+                content=_monthly_card(
+                    page=page,
+                    title="Monthly Income",
+                    amount=summary.income,
+                    delta_pct=income_delta,
+                    is_income=True,
+                    logo_src="img/income-logo.png",
+                    description="Easily monitor incoming from various sources, ensuring you never miss a payment.",
+                ),
+                expand=True,
+            ),
+        ],
+        spacing=theme.GAP,
+    )
+
+    main_grid = ft.Row(
+        [
+            ft.Container(content=_build_line_chart(daily_exp), expand=2),
+            ft.Container(
+                expand=1,
+                content=ft.Column(
                     [
-                        ft.Text("Budget Progress", weight=ft.FontWeight.BOLD),
-                        ft.Text(
-                            f"{theme.format_currency(summary.balance)} dari {theme.format_currency(target)}",
-                            color=theme.TEXT_DARK,
-                        ),
-                    ]
-                ),
-                ft.Text(f"{progress * 100:.0f}%", size=24, weight=ft.FontWeight.BOLD),
-            ],
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-        ),
-        ft.ProgressBar(value=progress, bgcolor="#DDCFC3", color=theme.PRIMARY_GREEN),
-    )
-
-    def show_placeholder(message: str):
-        page.snack_bar = ft.SnackBar(ft.Text(message), bgcolor=theme.MAROON)
-        page.snack_bar.open = True
-        page.update()
-
-    quick_actions = ft.Row(
-        [
-            ft.ElevatedButton(
-                "Add Transaction",
-                icon=ft.icons.ADD,
-                bgcolor=theme.PRIMARY_GREEN,
-                color="white",
-                on_click=lambda _: open_add_transaction_dialog(
-                    page, user_id, lambda: page.go("/dashboard")
-                ),
-            ),
-            ft.OutlinedButton(
-                "New Category",
-                icon=ft.icons.CATEGORY_OUTLINED,
-                on_click=lambda _: show_placeholder(
-                    "Gunakan halaman profile untuk menambah kategori."
-                ),
-            ),
-            ft.OutlinedButton(
-                "Update Target",
-                icon=ft.icons.FLAG_OUTLINED,
-                on_click=lambda _: show_placeholder(
-                    "Atur target tabungan melalui modul profile."
+                        _budget_overview_card(page, summary, target),
+                        _savings_goals_card(page),
+                    ],
+                    spacing=theme.GAP,
                 ),
             ),
         ],
-        spacing=12,
+        spacing=theme.GAP,
+        vertical_alignment=ft.CrossAxisAlignment.START,
     )
 
-    table = ft.Container(
-        content=_build_recent_table(recent),
-        padding=20,
-        bgcolor=theme.CARD_BG,
-        border_radius=theme.RADIUS,
-        expand=True,
-    )
-
-    header = ft.Row(
-        [
-            ft.Column(
-                [
-                    ft.Text(
-                        "Dashboard",
-                        size=32,
-                        weight=ft.FontWeight.BOLD,
-                        color=theme.TEXT_DARK,
-                    ),
-                    ft.Text("Tracker expenses overview", color=theme.TEXT_DARK),
-                ]
-            ),
-            _period_selector("30d"),
-        ],
-        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-    )
+    table = _build_recent_table(page, recent)
 
     body = ft.Column(
         [
             metric_cards,
-            budget_card,
-            quick_actions,
+            main_grid,
             table,
         ],
         spacing=theme.GAP,
         expand=True,
+        scroll=ft.ScrollMode.HIDDEN,
     )
 
     fab = ft.FloatingActionButton(
-        icon=ft.icons.ADD,
+        content=ft.Icon(ft.icons.ADD, color=theme.LIGHT_CREAM),
         bgcolor=theme.PRIMARY_GREEN,
         on_click=lambda _: open_add_transaction_dialog(
             page, user_id, lambda: page.go("/dashboard")

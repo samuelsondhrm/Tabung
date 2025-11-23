@@ -128,8 +128,6 @@ def build_main_layout(
     header: Optional[ft.Control] = None,
     fab: Optional[ft.FloatingActionButton] = None,
 ) -> ft.View:
-    """Wrap every page with shared sidebar and consistent spacing."""
-
     def on_nav(target: str):
         if target == "/logout":
             page.session.clear()

@@ -150,7 +150,7 @@ def build_transactions_view(page: ft.Page, user_id: str) -> ft.View:
                     search_field,
                     sort_dropdown,
                     ft.FilledButton(
-                        "+ Add Transactions",
+                        "Add Transactions",
                         icon=ft.icons.ADD,
                         style=ft.ButtonStyle(
                             bgcolor=theme.PRIMARY_GREEN,

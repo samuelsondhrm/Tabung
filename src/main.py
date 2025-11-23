@@ -278,10 +278,6 @@ def run_test():
 
 
 def uc03_test_app(page: ft.Page):
-    """
-    Lightweight Flet app shell to test the current UI state (Use Case 03 flows).
-    Run with: python src/main.py --ui
-    """
     page.fonts = {
         "Alexandria": "font/Alexandria.ttf",
     }
@@ -304,7 +300,6 @@ def uc03_test_app(page: ft.Page):
 
         # Protected routes
         if not user_id:
-            # Redirect to login while keeping navigation stack sane
             page.go("/")
             return build_login_view(page)
         if route == "/dashboard":
@@ -314,7 +309,6 @@ def uc03_test_app(page: ft.Page):
         if route == "/reports":
             return build_reports_view(page, user_id)
 
-        # Fallback
         page.go("/")
         return build_login_view(page)
 
