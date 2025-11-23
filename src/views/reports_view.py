@@ -180,8 +180,26 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
     totals = _fetch_totals(user_id)
     breakdown = _fetch_expense_breakdown(user_id)
 
+    tab_param = None
+    if page.route and "?" in page.route:
+        try:
+            tab_param = page.route.split("?", 1)[1]
+        except Exception:
+            tab_param = None
+
+    selected_index = 0
+    if tab_param:
+        params = dict(
+            part.split("=", 1) for part in tab_param.split("&") if "=" in part
+        )
+        tab_value = params.get("tab", "")
+        if tab_value == "budget":
+            selected_index = 1
+        elif tab_value in ("saving_goals", "savings_goals"):
+            selected_index = 2
+
     tabs = ft.Tabs(
-        selected_index=0,
+        selected_index=selected_index,
         tabs=[
             ft.Tab(text="Statistics"),
             ft.Tab(text="Budget"),
