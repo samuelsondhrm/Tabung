@@ -18,6 +18,9 @@ from views.otp_verification_view import build_otp_view
 from views.registration_view import build_registration_view
 from views.reports_view import build_reports_view
 from views.transactions_view import build_transactions_view
+from views.terms_privacy_view import build_terms_privacy_view
+from views.forgot_password_view import build_forgot_password_view
+from views.reset_password_view import build_reset_password_view
 
 
 def run_test():
@@ -380,16 +383,23 @@ def run_test():
         print("HAI KEFAS")
 
 
-def uc03_test_app(page: ft.Page):
+def run_app(page: ft.Page):
     page.fonts = {
         "Alexandria": "font/Alexandria.ttf",
     }
     page.theme = ft.Theme(font_family="Alexandria")
-    page.title = "Tabung • UC03 Demo"
+    page.title = "Tabung: Tracker Budget dan Keuangan"
     page.theme_mode = ft.ThemeMode.LIGHT
     page.bgcolor = theme.CREAM
     page.scroll = ft.ScrollMode.AUTO
     page.update()
+
+    remembered_uid = page.client_storage.get("remember_user_id")
+    remembered_sid = page.client_storage.get("remember_session_id")
+    if remembered_uid and remembered_sid and not page.session.get("user_id"):
+        # Auto-login: inject ke session
+        page.session.set("user_id", remembered_uid)
+        page.session.set("session_id", remembered_sid)
 
     def _build_view_for(route: str) -> ft.View:
         user_id = page.session.get("user_id")
@@ -400,6 +410,12 @@ def uc03_test_app(page: ft.Page):
             return build_registration_view(page)
         if route == "/otp":
             return build_otp_view(page, page.session.get("pending_email"))
+        if route == "/terms":
+            return build_terms_privacy_view(page)
+        if route == "/forgot":
+            return build_forgot_password_view(page)
+        if route == "/reset":
+            return build_reset_password_view(page)
 
         # Protected routes
         if not user_id:
@@ -433,6 +449,7 @@ def uc03_test_app(page: ft.Page):
 
     page.on_route_change = route_change
     page.on_view_pop = view_pop
+
     initial_route = page.route if page.route else "/"
     page.go(initial_route)
 
@@ -449,7 +466,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.ui:
-        ft.app(target=uc03_test_app)
+        ft.app(target=run_app)
     else:
         try:
             run_test()

@@ -1,19 +1,26 @@
 from __future__ import annotations
 
+import re
 import flet as ft
 
 from views import theme
-from views.auth_utils import auth_service
+from utils.auth_utils import auth_service
 from views.login_view import _auth_hero
 
 
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
 def build_registration_view(page: ft.Page) -> ft.View:
+    draft = page.session.get("reg_draft") or {}
+
     name_field = ft.TextField(
         label="Username",
         prefix_icon=ft.icons.PERSON_OUTLINED,
         border_radius=theme.RADIUS,
         bgcolor="white",
         height=56,
+        value=draft.get("name", ""),
     )
     email_field = ft.TextField(
         label="Email Address",
@@ -21,6 +28,7 @@ def build_registration_view(page: ft.Page) -> ft.View:
         border_radius=theme.RADIUS,
         bgcolor="white",
         height=56,
+        value=draft.get("email", ""),
     )
     password_field = ft.TextField(
         label="Password",
@@ -30,31 +38,80 @@ def build_registration_view(page: ft.Page) -> ft.View:
         border_radius=theme.RADIUS,
         bgcolor="white",
         height=56,
+        value=draft.get("password", ""),
+    )
+    confirm_password_field = ft.TextField(
+        label="Confirm Password",
+        prefix_icon=ft.icons.LOCK_OUTLINED,
+        password=True,
+        can_reveal_password=True,
+        border_radius=theme.RADIUS,
+        bgcolor="white",
+        height=56,
+        value=draft.get("confirm_password", ""),
     )
 
-    terms_checkbox = ft.Checkbox(label="By signing up, I agree to the Terms & Privacy.")
+    terms_checkbox = ft.Checkbox(
+        label="By signing up, I agree to the Terms & Privacy.",
+        value=bool(draft.get("terms_checked", False)),
+    )
     error_text = ft.Text("", color=theme.EXPENSE_COLOR)
+
+    def _save_draft():
+        page.session.set(
+            "reg_draft",
+            {
+                "name": name_field.value or "",
+                "email": email_field.value or "",
+                "password": password_field.value or "",
+                "confirm_password": confirm_password_field.value or "",
+                "terms_checked": bool(terms_checkbox.value),
+            },
+        )
+
+    def _on_any_change(_=None):
+        _save_draft()
+
+    name_field.on_change = _on_any_change
+    email_field.on_change = _on_any_change
+    password_field.on_change = _on_any_change
+    confirm_password_field.on_change = _on_any_change
+    terms_checkbox.on_change = _on_any_change
 
     def do_register(_):
         name = (name_field.value or "").strip()
         email = (email_field.value or "").strip()
         password = password_field.value or ""
-        if not name or not email or not password:
-            error_text.value = "Mohon lengkapi semua kolom."
+        confirm_password = confirm_password_field.value or ""
+
+        if not name or not email or not password or not confirm_password:
+            error_text.value = "Please complete all fields."
             page.update()
             return
+
+        if not _EMAIL_RE.match(email):
+            error_text.value = "Please enter a valid email address."
+            page.update()
+            return
+
+        if password != confirm_password:
+            error_text.value = "Confirm password does not match."
+            page.update()
+            return
+
         if not terms_checkbox.value:
-            error_text.value = "Centang Terms & Privacy terlebih dahulu."
+            error_text.value = "You must agree to the Terms & Privacy."
             page.update()
             return
 
         result = auth_service.register(name=name, email=email, password=password)
         if not result.get("success"):
-            error_text.value = result.get("message", "Registrasi gagal.")
+            error_text.value = result.get("message", "Registration failed.")
             page.update()
             return
 
         error_text.value = ""
+        page.session.remove("reg_draft")
         page.session.set("pending_email", email)
         page.go("/otp")
 
@@ -67,10 +124,7 @@ def build_registration_view(page: ft.Page) -> ft.View:
     login_btn = ft.TextButton(
         content=login_text,
         on_click=lambda _: page.go("/"),
-        style=ft.ButtonStyle(
-            padding=0,
-            overlay_color="transparent",
-        ),
+        style=ft.ButtonStyle(padding=0, overlay_color="transparent"),
     )
 
     def on_login_hover(e: ft.HoverEvent):
@@ -82,6 +136,46 @@ def build_registration_view(page: ft.Page) -> ft.View:
         page.update()
 
     login_btn.on_hover = on_login_hover
+
+    def open_terms(_):
+        _save_draft()
+        page.go("/terms")
+
+    terms_btn_text = ft.Text(
+        "Terms & Privacy",
+        weight=ft.FontWeight.BOLD,
+        color=theme.TEXT_DARK,
+    )
+    terms_btn = ft.TextButton(
+        content=terms_btn_text,
+        on_click=open_terms,
+        style=ft.ButtonStyle(padding=0, overlay_color="transparent"),
+    )
+
+    def on_terms_hover(e: ft.HoverEvent):
+        terms_btn_text.style = ft.TextStyle(
+            decoration=ft.TextDecoration.UNDERLINE if e.data == "true" else None,
+            weight=ft.FontWeight.BOLD,
+            color=theme.TEXT_DARK,
+        )
+        page.update()
+
+    terms_btn.on_hover = on_terms_hover
+
+    terms_row = ft.Row(
+        [
+            ft.Checkbox(
+                value=terms_checkbox.value,
+                on_change=lambda e: setattr(terms_checkbox, "value", e.control.value),
+            ),
+            ft.Text("By signing up, I agree to the "),
+            terms_btn,
+            ft.Text("."),
+        ],
+        spacing=0,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        wrap=True,
+    )
 
     form = ft.Container(
         expand=True,
@@ -101,7 +195,8 @@ def build_registration_view(page: ft.Page) -> ft.View:
                 name_field,
                 email_field,
                 password_field,
-                terms_checkbox,
+                confirm_password_field,
+                terms_row,
                 ft.ElevatedButton(
                     "CREATE AN ACCOUNT",
                     bgcolor=theme.PRIMARY_GREEN,
@@ -150,11 +245,5 @@ def build_registration_view(page: ft.Page) -> ft.View:
     return ft.View(
         route="/register",
         bgcolor=theme.CREAM,
-        controls=[
-            ft.Container(
-                padding=40,
-                content=body,
-                expand=True,
-            )
-        ],
+        controls=[ft.Container(padding=40, content=body, expand=True)],
     )
