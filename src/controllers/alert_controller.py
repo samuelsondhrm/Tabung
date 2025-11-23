@@ -16,7 +16,6 @@ class AlertController:
         if not profile:
             return {"success": False, "alert_triggered": False}
 
-        # Asumsi: target_savings digunakan sebagai Batas Anggaran (Budget Limit)
         budget = profile.target_savings
         if budget <= 0:
             return {"success": False, "alert_triggered": False}
@@ -27,7 +26,11 @@ class AlertController:
 
         # 3. Cek Kondisi
         if total_expense >= threshold_val:
-            msg = f"PERINGATAN: Pengeluaran ({total_expense:,.0f}) melebihi {self.threshold_percentage*100:.0f}% dari anggaran ({budget:,.0f})!"
+            msg = (
+                f"PERINGATAN: Pengeluaran ({total_expense:,.0f}) "
+                f"melebihi {self.threshold_percentage*100:.0f}% "
+                f"dari anggaran ({budget:,.0f})!"
+            )
             condition = f"Expense >= {self.threshold_percentage} * Budget"
 
             # [LOGIKA PENCEGAH SPAM]
@@ -49,7 +52,8 @@ class AlertController:
             if not is_duplicate:
                 AlertModel.create_alert(user_id, msg, condition)
 
-            # PENTING: Tetap return True agar UI bisa menampilkan notifikasi (SnackBar/Popup)
+            # PENTING: Tetap return True agar UI
+            # bisa menampilkan notifikasi (SnackBar/Popup)
             # meskipun tidak disimpan lagi ke DB (karena duplikat).
             return {
                 "success": True,
