@@ -1,3 +1,4 @@
+# src/views/dashboard_view.py
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -8,9 +9,6 @@ import flet as ft
 
 from controllers.profile_controller import ProfileController
 from controllers.transaction_controller import TransactionController
-from controllers.alert_controller import (
-    AlertController,
-)  # [BARU] Import AlertController
 from models.database import db
 from views import theme
 from views.add_transaction_dialog import open_add_transaction_dialog
@@ -523,7 +521,6 @@ def _build_recent_table(page: ft.Page, data: List[Dict[str, Any]]) -> ft.Contain
 def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
     tx_ctrl = TransactionController()
     profile_ctrl = ProfileController()
-    alert_ctrl = AlertController()
 
     summary = _load_summary_last_30d(user_id)
     prev_summary = _load_summary_prev_30d(user_id)
@@ -534,11 +531,6 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
     if profile_result.get("success"):
         profile = profile_result["data"]
         target = profile.target_savings or 0
-
-    alert_ctrl.check_budget_status(user_id)
-
-    alerts_response = alert_ctrl.get_user_alerts(user_id)
-    alerts_data = alerts_response.get("data", [])
 
     recent = tx_ctrl.get_user_transactions(user_id, limit=5, page=1)
 
