@@ -20,7 +20,6 @@ GAP = 16
 
 
 def format_currency(value: float | int) -> str:
-    # Format angka rupiah dengan ribuan dan koma dua digit
     try:
         return f"Rp{value:,.2f}".replace(",", "#").replace(".", ",").replace("#", ".")
     except (TypeError, ValueError):
