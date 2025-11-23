@@ -9,6 +9,7 @@ from controllers.profile_controller import ProfileController
 from controllers.report_controller import ReportController
 from controllers.transaction_controller import TransactionController
 from controllers.user_controller import UserController
+from controllers.alert_controller import AlertController
 from models.database import db
 from views import theme
 from views.dashboard_view import build_dashboard_view
@@ -240,58 +241,105 @@ def run_test():
         print(f"     Gagal: {res_report['message']}")
 
     print("-" * 30)
+
     # --- TEST 8: PERINGATAN ANGGARAN (USE CASE 6) ---
-    print("[TEST 8] Testing Use Case 6: Peringatan Anggaran")
+    print("[TEST 8] Testing Use Case 6: Peringatan Anggaran (Alert System)")
 
-    try:
-        from controllers.alert_controller import AlertController
+    tx_ctrl = TransactionController()
+    alert_ctrl = AlertController()
 
-        alert_ctrl = AlertController()
+    # Ambil ID Akun dan Kategori yang baru dibuat
+    user_accounts = tx_ctrl.get_user_accounts(current_user_id)
+    user_cats = tx_ctrl.get_user_categories(current_user_id, "Expense")
 
-        # 8.1 Cek kondisi saat ini
-        print("   > Cek Status Anggaran Saat Ini...")
-        res_check = alert_ctrl.check_budget_status(current_user_id)
-        print(f"     Status: {res_check['message']}")
-        print(f"     Debug : {res_check.get('debug_info')}")
+    if not user_accounts or not user_cats:
+        print("Gagal setup akun/kategori. Skip Test 8.")
+        return
 
-        # 8.2 Simulasi Pengeluaran Besar untuk Memicu Alert
-        # [FIX] Pastikan ID valid sebelum dipakai
-        if acc_id and exp_cat_id:
-            print("   > Menambah Pengeluaran Besar (Simulasi Breach)...")
-            tx_ctrl.add_transaction(
-                current_user_id,
-                "Expense",
-                "9000000",
-                exp_cat_id,
-                acc_id,
-                "2025-11-25",
-                "10:00",
-                "Beli Laptop Gaming",
-            )
+    acc_id = user_accounts[0]["account_id"]
+    cat_id = user_cats[0]["category_id"]
 
-            # 8.3 Cek Lagi, seharusnya sekarang muncul alert
-            print("   > Cek Status Anggaran Setelah Transaksi Besar...")
-            res_check_2 = alert_ctrl.check_budget_status(current_user_id)
+    # 8.1 Transaksi Aman (Di bawah 80%)
+    print("   > 8.1 Input Transaksi Rp 5.000.000 (50% Budget)...")
+    res_tx1 = tx_ctrl.add_transaction(
+        current_user_id,
+        "Expense",
+        "5000000",
+        cat_id,
+        acc_id,
+        "2025-11-25",
+        "10:00",
+        "Beli Laptop",
+    )
 
-            if res_check_2.get("alert_triggered"):
-                print(f"     SUKSES: Alert Terpicu -> {res_check_2['message']}")
-                alerts_db = alert_ctrl.get_user_alerts(current_user_id)
-                print(f"     [DB] Jumlah Alert Tersimpan: {len(alerts_db['data'])}")
-            else:
-                print(
-                    f"     GAGAL: Alert tidak terpicu. Debug: {res_check_2.get('debug_info')}"
-                )
+    # Cek Alert dari respons transaksi
+    alert_info1 = res_tx1.get("alert")
+    if alert_info1:
+        print(
+            f"     [SALAH] Alert muncul padahal belum limit! -> {alert_info1['message']}"
+        )
+    else:
+        print("     [BENAR] Tidak ada alert (Total Expense 5jt < 8jt).")
+
+    # 8.2 Transaksi Pemicu Alert (Menembus 80%)
+    print("\n   > 8.2 Input Transaksi Rp 4.000.000 (Total jadi 9jt / 90%)...")
+    db_alerts = []
+
+    res_tx2 = tx_ctrl.add_transaction(
+        current_user_id,
+        "Expense",
+        "4000000",
+        cat_id,
+        acc_id,
+        "2025-11-25",
+        "12:00",
+        "Beli HP",
+    )
+
+    # Cek Alert
+    alert_info2 = res_tx2.get("alert")
+    if alert_info2 and alert_info2.get("alert_triggered"):
+        print(f"     [BENAR] Alert Terpicu! -> {alert_info2['message']}")
+
+        # Verifikasi Data di Database
+        db_alerts = alert_ctrl.get_user_alerts(current_user_id)["data"]
+        print(f"     [DB CHECK] Jumlah alert tersimpan di database: {len(db_alerts)}")
+        if len(db_alerts) > 0:
+            print(f"     [DB DATA] Pesan terakhir: {db_alerts[0].message}")
+    else:
+        print("     [SALAH] Alert TIDAK muncul padahal sudah over budget!")
+
+    # 8.3 Test Spam Prevention (Transaksi lagi di kondisi over budget)
+    print("\n   > 8.3 Input Transaksi Lagi Rp 100.000 (Cek Anti-Spam)...")
+    res_tx3 = tx_ctrl.add_transaction(
+        current_user_id,
+        "Expense",
+        "100000",
+        cat_id,
+        acc_id,
+        "2025-11-25",
+        "13:00",
+        "Makan Siang",
+    )
+
+    alert_info3 = res_tx3.get("alert")
+    if alert_info3 and alert_info3.get("alert_triggered"):
+        print(f"     [INFO] UI tetap mendapat sinyal alert: {alert_info3['message']}")
+
+        # Cek DB: Harusnya jumlah alert TIDAK bertambah (tetap 1 untuk bulan ini)
+        db_alerts_new = alert_ctrl.get_user_alerts(current_user_id)["data"]
+        print(
+            f"     [DB CHECK] Jumlah alert di database sekarang: {len(db_alerts_new)}"
+        )
+
+        if len(db_alerts_new) == len(db_alerts):
+            print("     [BENAR] Sistem berhasil mencegah spam (duplikat) di database.")
         else:
-            print(
-                "     [SKIP] Tidak bisa tes alert karena akun/kategori belum tersedia."
-            )
-
-    except ImportError:
-        print("     [SKIP] File alert_controller.py atau alert_model.py belum dibuat.")
+            print("     [WARNING] Sistem membuat duplikat alert di database.")
 
     print("-" * 30)
-    # --- TEST 9: NOTIFIKASI (USE CASE 5) ---
-    print("[TEST 9] Testing Use Case 5: Notification Manager")
+    # --- TEST 8: NOTIFIKASI (USE CASE 5) ---
+    print("[TEST 8] Testing Use Case 5: Notification Manager")
 
     try:
         from controllers.notification_controller import NotificationManager
