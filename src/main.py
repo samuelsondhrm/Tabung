@@ -162,6 +162,11 @@ def run_test():
 
     tx_ctrl = TransactionController()
 
+    # Inisialisasi variabel agar Pyright tidak error (possibly unbound)
+    acc_id = None
+    inc_cat_id = None
+    exp_cat_id = None
+
     # 1. AMBIL ID YANG VALID TERLEBIH DAHULU
     user_accounts = tx_ctrl.get_user_accounts(current_user_id)
     profile_ctrl.add_custom_category(current_user_id, "Gaji Utama", "Income")
@@ -233,6 +238,56 @@ def run_test():
         print(f"     [CHARTS] Dist. Expense: {data['charts']['expense_by_category']}")
     else:
         print(f"     Gagal: {res_report['message']}")
+
+    print("-" * 30)
+    # --- TEST 8: PERINGATAN ANGGARAN (USE CASE 6) ---
+    print("[TEST 8] Testing Use Case 6: Peringatan Anggaran")
+
+    try:
+        from controllers.alert_controller import AlertController
+
+        alert_ctrl = AlertController()
+
+        # 8.1 Cek kondisi saat ini
+        print("   > Cek Status Anggaran Saat Ini...")
+        res_check = alert_ctrl.check_budget_status(current_user_id)
+        print(f"     Status: {res_check['message']}")
+        print(f"     Debug : {res_check.get('debug_info')}")
+
+        # 8.2 Simulasi Pengeluaran Besar untuk Memicu Alert
+        # Gunakan variabel acc_id dan exp_cat_id yang sudah di-init (mungkin None)
+        if acc_id and exp_cat_id:
+            print("   > Menambah Pengeluaran Besar (Simulasi Breach)...")
+            tx_ctrl.add_transaction(
+                current_user_id,
+                "Expense",
+                "9000000",
+                exp_cat_id,
+                acc_id,
+                "2025-11-25",
+                "10:00",
+                "Beli Laptop Gaming",
+            )
+
+            # 8.3 Cek Lagi, seharusnya sekarang muncul alert
+            print("   > Cek Status Anggaran Setelah Transaksi Besar...")
+            res_check_2 = alert_ctrl.check_budget_status(current_user_id)
+
+            if res_check_2.get("alert_triggered"):
+                print(f"     SUKSES: Alert Terpicu -> {res_check_2['message']}")
+                alerts_db = alert_ctrl.get_user_alerts(current_user_id)
+                print(f"     [DB] Jumlah Alert Tersimpan: {len(alerts_db['data'])}")
+            else:
+                print(
+                    f"     GAGAL: Alert tidak terpicu. Debug: {res_check_2.get('debug_info')}"
+                )
+        else:
+            print(
+                "     [SKIP] Tidak bisa tes alert karena akun/kategori belum tersedia."
+            )
+
+    except ImportError:
+        print("     [SKIP] File alert_controller.py atau alert_model.py belum dibuat.")
 
 
 def uc03_test_app(page: ft.Page):

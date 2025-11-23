@@ -126,6 +126,19 @@ class SQLiteDB:
         """
         )
 
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS alerts (
+                alert_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                message TEXT NOT NULL,
+                trigger_condition TEXT,
+                triggered_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+            )
+        """
+        )
+
         conn.commit()
         conn.close()
 

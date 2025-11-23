@@ -116,3 +116,23 @@ class TransactionModel:
             return result
         finally:
             conn.close()
+
+    @staticmethod
+    def get_total_expense(user_id: str) -> float:
+        """
+        Mengambil total pengeluaran user untuk perhitungan alert.
+        """
+        conn = db.get_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                "SELECT SUM(amount) FROM transactions WHERE user_id = ? AND type = 'Expense'",
+                (user_id,),
+            )
+            result = cursor.fetchone()[0]
+            return float(result) if result else 0.0
+        except sqlite3.Error as e:
+            print(f"[DB][Transaction] Error calculating total expense: {e}")
+            return 0.0
+        finally:
+            conn.close()
