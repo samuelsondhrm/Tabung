@@ -383,48 +383,138 @@ def _savings_goals_card(page: ft.Page) -> ft.Container:
     )
 
 
-def _build_recent_table(data: List[Dict[str, Any]]) -> ft.DataTable:
-    rows = [
-        ft.DataRow(
-            cells=[
-                ft.DataCell(ft.Text(d["transaction_id"][:10])),
-                ft.DataCell(ft.Text(d["date"])),
-                ft.DataCell(ft.Text(d["time"])),
-                ft.DataCell(ft.Text(d["category"])),
-                ft.DataCell(ft.Text(d["note"] or "")),
-                ft.DataCell(ft.Text(d["method"])),
-                ft.DataCell(
-                    ft.Text(
-                        d["type"],
-                        color=theme.EXPENSE_COLOR
-                        if d["type"] == "Expense"
-                        else theme.INCOME_COLOR,
-                        weight=ft.FontWeight.BOLD,
-                    )
-                ),
-                ft.DataCell(
-                    ft.Text(theme.format_currency(float(d.get("amount", 0) or 0)))
-                ),
-            ]
-        )
-        for d in data
-    ]
+def _build_recent_table(page: ft.Page, data: List[Dict[str, Any]]) -> ft.Container:
+    headers = ["ID", "Date", "Time", "Category", "Note", "Method", "Type", "Amount"]
 
-    return ft.DataTable(
-        columns=[
-            ft.DataColumn(ft.Text("ID")),
-            ft.DataColumn(ft.Text("Date")),
-            ft.DataColumn(ft.Text("Time")),
-            ft.DataColumn(ft.Text("Category")),
-            ft.DataColumn(ft.Text("Note")),
-            ft.DataColumn(ft.Text("Method")),
-            ft.DataColumn(ft.Text("Type")),
-            ft.DataColumn(ft.Text("Amount")),
-        ],
-        rows=rows,
-        heading_row_color=theme.MAROON,
-        column_spacing=20,
-        heading_text_style=ft.TextStyle(color="white", weight=ft.FontWeight.BOLD),
+    header_row = ft.Container(
+        bgcolor=theme.MAROON,
+        padding=ft.padding.symmetric(horizontal=14, vertical=10),
+        border_radius=ft.border_radius.only(
+            top_left=theme.RADIUS, top_right=theme.RADIUS
+        ),
+        content=ft.Row(
+            [
+                *[
+                    ft.Container(
+                        expand=1,
+                        alignment=ft.alignment.center,
+                        content=ft.Text(
+                            h,
+                            color="white",
+                            weight=ft.FontWeight.BOLD,
+                            size=12,
+                            text_align=ft.TextAlign.CENTER,
+                        ),
+                    )
+                    for h in headers
+                ],
+                ft.Container(width=36),
+            ],
+            spacing=6,
+        ),
+    )
+
+    def arrow_cell() -> ft.GestureDetector:
+        icon_box = ft.Container(
+            width=30,
+            height=30,
+            border_radius=15,
+            alignment=ft.alignment.center,
+            bgcolor="transparent",
+            content=ft.Icon(ft.icons.CHEVRON_RIGHT, size=18, color=theme.TEXT_DARK),
+        )
+
+        def on_hover(e: ft.HoverEvent):
+            icon_box.bgcolor = theme.LIGHT_CREAM if e.data == "true" else "transparent"
+            page.update()
+
+        return ft.GestureDetector(
+            on_tap=lambda _: page.go("/transactions"),
+            on_hover=on_hover,
+            mouse_cursor=ft.MouseCursor.CLICK,
+            content=icon_box,
+        )
+
+    rows_controls: List[ft.Control] = []
+    for d in data:
+        amount = float(d.get("amount", 0) or 0)
+        ttype = d.get("type", "")
+        type_color = theme.EXPENSE_COLOR if ttype == "Expense" else theme.INCOME_COLOR
+
+        rows_controls.append(
+            ft.Container(
+                padding=ft.padding.symmetric(horizontal=14, vertical=10),
+                bgcolor=theme.CARD_BG,
+                content=ft.Row(
+                    [
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(d["transaction_id"][:10], size=12),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(d["date"], size=12),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(d["time"], size=12),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(d["category"], size=12),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(d["note"] or "", size=12, max_lines=1),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(d["method"], size=12),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(
+                                ttype,
+                                size=12,
+                                weight=ft.FontWeight.BOLD,
+                                color=type_color,
+                            ),
+                        ),
+                        ft.Container(
+                            expand=1,
+                            alignment=ft.alignment.center,
+                            content=ft.Text(theme.format_currency(amount), size=12),
+                        ),
+                        ft.Container(
+                            width=36,
+                            alignment=ft.alignment.center,
+                            content=arrow_cell(),
+                        ),
+                    ],
+                    spacing=6,
+                ),
+            )
+        )
+
+    rows_list = ft.ListView(
+        controls=rows_controls,
+        spacing=0,
+        expand=True,
+        auto_scroll=False,
+    )
+
+    return ft.Container(
+        bgcolor=theme.CARD_BG,
+        border_radius=theme.RADIUS,
+        expand=True,
+        content=ft.Column([header_row, rows_list], spacing=0, expand=True),
     )
 
 
@@ -498,40 +588,6 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
         spacing=theme.GAP,
     )
 
-    def show_placeholder(message: str):
-        page.snack_bar = ft.SnackBar(ft.Text(message), bgcolor=theme.MAROON)
-        page.snack_bar.open = True
-        page.update()
-
-    quick_actions = ft.Row(
-        [
-            ft.ElevatedButton(
-                "Add Transaction",
-                icon=ft.icons.ADD,
-                bgcolor=theme.PRIMARY_GREEN,
-                color="white",
-                on_click=lambda _: open_add_transaction_dialog(
-                    page, user_id, lambda: page.go("/dashboard")
-                ),
-            ),
-            ft.OutlinedButton(
-                "New Category",
-                icon=ft.icons.CATEGORY_OUTLINED,
-                on_click=lambda _: show_placeholder(
-                    "Gunakan halaman profile untuk menambah kategori."
-                ),
-            ),
-            ft.OutlinedButton(
-                "Update Target",
-                icon=ft.icons.FLAG_OUTLINED,
-                on_click=lambda _: show_placeholder(
-                    "Atur target tabungan melalui modul profile."
-                ),
-            ),
-        ],
-        spacing=12,
-    )
-
     main_grid = ft.Row(
         [
             ft.Container(content=_build_line_chart(daily_exp), expand=2),
@@ -550,20 +606,17 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
         vertical_alignment=ft.CrossAxisAlignment.START,
     )
 
-    table = theme.card_container(
-        _build_recent_table(recent),
-        expand=False,
-    )
+    table = _build_recent_table(page, recent)
 
     body = ft.Column(
         [
             metric_cards,
             main_grid,
-            quick_actions,
             table,
         ],
         spacing=theme.GAP,
         expand=True,
+        scroll=ft.ScrollMode.HIDDEN,
     )
 
     fab = ft.FloatingActionButton(
