@@ -333,6 +333,8 @@ def run_test():
             "     [SKIP] File notification_controller.py atau notification_model.py belum dibuat."
         )
 
+        print("HAI KEFAS")
+
 
 def uc03_test_app(page: ft.Page):
     """
