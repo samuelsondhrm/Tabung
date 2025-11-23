@@ -1,20 +1,16 @@
-# src/controllers/transaction_controller.py
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 import sqlite3
 
 from models.database import db
 from models.transaction_model import TransactionModel
-
-# [PENTING] Baris ini sebelumnya hilang, sehingga menyebabkan NameError
+from models.goal_budget_model import GoalBudgetModel
 from controllers.alert_controller import AlertController
 
 
 class TransactionController:
     def __init__(self) -> None:
-        # Inisialisasi AlertController agar bisa dipanggil saat transaksi dibuat
         self.alert_ctrl = AlertController()
 
-    # helper untuk dropdown
     def get_user_accounts(self, user_id: str) -> List[Dict[str, Any]]:
         conn = db.get_connection()
         cursor = conn.cursor()
@@ -33,36 +29,18 @@ class TransactionController:
         finally:
             conn.close()
 
-    def get_user_categories(self, user_id: str, tx_type: str) -> List[Dict[str, Any]]:
-        conn = db.get_connection()
-        cursor = conn.cursor()
-        try:
-            cursor.execute(
-                """
-                SELECT category_id, name
-                FROM categories
-                WHERE user_id = ? AND type = ?
-                ORDER BY created_at ASC
-                """,
-                (user_id, tx_type),
-            )
-            rows = cursor.fetchall()
-            return [{"category_id": r[0], "name": r[1]} for r in rows]
-        finally:
-            conn.close()
-
     def add_transaction(
         self,
         user_id: str,
-        tx_type: str,  # "Income" / "Expense"
+        tx_type: str,
         amount_str: str,
-        category_id: str,
+        category: str,
         account_id: str,
-        date_str: str,  # "YYYY-MM-DD"
-        time_str: str,  # "HH:MM"
+        date_str: str,
+        time_str: str,
         note: str,
+        goal_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        # 1. basic validation
         if not user_id:
             return {"success": False, "message": "User tidak valid (belum login)."}
 
@@ -77,19 +55,25 @@ class TransactionController:
         if amount <= 0:
             return {"success": False, "message": "Nominal harus lebih besar dari 0."}
 
-        if not category_id or not account_id or not date_str or not time_str:
+        if not category or not account_id or not date_str or not time_str:
             return {"success": False, "message": "Lengkapi semua kolom wajib."}
 
-        # 2. simpan transaksi
+        if category == "Savings" and not goal_id:
+            return {
+                "success": False,
+                "message": "Harap pilih tujuan tabungan (Saving Goal).",
+            }
+
         tx = TransactionModel.create(
             user_id=user_id,
             account_id=account_id,
-            category_id=category_id,
+            category=category,
             type=tx_type,
             amount=amount,
             note=note or "",
             date=date_str,
             time=time_str,
+            goal_id=goal_id,
         )
 
         if not tx:
@@ -98,14 +82,13 @@ class TransactionController:
                 "message": "Gagal menyimpan transaksi ke database.",
             }
 
-        # 3. update saldo akun
         self._update_account_balance(account_id, amount, tx_type)
 
-        # 4. CEK ALERT SECARA OTOMATIS (Integrasi Use Case 06)
-        # Jika transaksi adalah Expense, kita cek apakah budget jebol
+        if category == "Savings" and goal_id:
+            GoalBudgetModel.update_goal_progress(goal_id, amount)
+
         alert_info = None
-        if tx_type == "Expense":
-            # Panggil AlertController yang sudah di-init di __init__
+        if tx_type == "Expense" and category != "Savings":
             check_res = self.alert_ctrl.check_budget_status(user_id)
             if check_res.get("alert_triggered"):
                 alert_info = check_res
@@ -114,7 +97,7 @@ class TransactionController:
             "success": True,
             "message": "Transaksi berhasil ditambahkan.",
             "data": tx,
-            "alert": alert_info,  # Kirim info alert ke View
+            "alert": alert_info,
         }
 
     def _update_account_balance(
@@ -125,20 +108,12 @@ class TransactionController:
         try:
             if tx_type == "Expense":
                 cursor.execute(
-                    """
-                    UPDATE financial_accounts
-                    SET balance = balance - ?
-                    WHERE account_id = ?
-                    """,
+                    "UPDATE financial_accounts SET balance = balance - ? WHERE account_id = ?",
                     (amount, account_id),
                 )
-            else:  # Income
+            else:
                 cursor.execute(
-                    """
-                    UPDATE financial_accounts
-                    SET balance = balance + ?
-                    WHERE account_id = ?
-                    """,
+                    "UPDATE financial_accounts SET balance = balance + ? WHERE account_id = ?",
                     (amount, account_id),
                 )
             conn.commit()
@@ -147,7 +122,6 @@ class TransactionController:
         finally:
             conn.close()
 
-    # untuk tabel di Transactions page
     def get_user_transactions(self, user_id: str, limit: int = 14, page: int = 1):
         offset = (page - 1) * limit
         return TransactionModel.find_by_user(user_id, limit=limit, offset=offset)

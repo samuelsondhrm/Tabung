@@ -10,8 +10,9 @@ from controllers.profile_controller import ProfileController
 from controllers.transaction_controller import TransactionController
 from controllers.alert_controller import (
     AlertController,
-)  # [BARU] Import AlertController
+)
 from models.database import db
+from models.profile_model import ProfileModel
 from views import theme
 from views.add_transaction_dialog import open_add_transaction_dialog
 from views.main_layout import build_main_layout
@@ -89,7 +90,6 @@ def _metric_card(title: str, value: str, badge: str, badge_color: str) -> ft.Con
     )
 
 
-# [BARU] Komponen untuk menampilkan daftar Alert
 def _build_alert_list(alerts: List[Any]) -> ft.Control:
     if not alerts:
         return ft.Container()  # Return kosong jika tidak ada alert
@@ -146,8 +146,9 @@ def _build_recent_table(data: List[Dict[str, Any]]) -> ft.DataTable:
     rows = [
         ft.DataRow(
             cells=[
-                ft.DataCell(ft.DataCell(ft.Text(d["transaction_id"][:8]))),  # Short ID
+                ft.DataCell(ft.DataCell(ft.Text(d["transaction_id"][:8]))),
                 ft.DataCell(ft.Text(d["date"])),
+                ft.DataCell(ft.Text(d["time"])),
                 ft.DataCell(ft.Text(d["category"])),
                 ft.DataCell(ft.Text(d["note"] or "-")),
                 ft.DataCell(
@@ -170,6 +171,7 @@ def _build_recent_table(data: List[Dict[str, Any]]) -> ft.DataTable:
         columns=[
             ft.DataColumn(ft.Text("ID")),
             ft.DataColumn(ft.Text("Date")),
+            ft.DataColumn(ft.Text("Time")),
             ft.DataColumn(ft.Text("Category")),
             ft.DataColumn(ft.Text("Note")),
             ft.DataColumn(ft.Text("Type")),
@@ -185,15 +187,15 @@ def _build_recent_table(data: List[Dict[str, Any]]) -> ft.DataTable:
 def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
     tx_ctrl = TransactionController()
     profile_ctrl = ProfileController()
-    alert_ctrl = AlertController()  # [BARU] Init Alert Controller
+    alert_ctrl = AlertController()
 
     # 1. Load Data Dasar
     summary = _load_summary(user_id)
     profile_result = profile_ctrl.get_profile_data(user_id)
     target = 0.0
     if profile_result.get("success"):
-        profile = profile_result["data"]
-        target = profile.target_savings or 0
+        profile: ProfileModel = profile_result["data"]
+        target = profile.monthly_budget or 0
 
     # 2. Cek Status Anggaran (Trigger Alert jika perlu)
     # Ini memastikan user langsung melihat alert terbaru begitu masuk dashboard

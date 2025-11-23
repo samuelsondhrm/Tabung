@@ -6,52 +6,82 @@ from typing import List, Optional, Dict, Any
 from models.database import db
 
 
+class TransactionCategory:
+    FOOD = "Food"
+    SHOPPING = "Shopping"
+    SAVINGS = "Savings"
+    BILLS = "Bills"
+    ENTERTAINMENT = "Entertainment"
+    OTHER = "Other"
+    SALARY = "Salary"
+    ALLOWANCE = "Allowance"
+
+    @classmethod
+    def list(cls):
+        return [
+            cls.FOOD,
+            cls.SHOPPING,
+            cls.SAVINGS,
+            cls.BILLS,
+            cls.ENTERTAINMENT,
+            cls.OTHER,
+            cls.SALARY,
+            cls.ALLOWANCE,
+        ]
+
+
 @dataclass
 class TransactionModel:
     transaction_id: str
     user_id: str
     account_id: str
-    category_id: str
+    category: str
     type: str
     amount: float
     note: str
-    date: str  # 'YYYY-MM-DD'
-    time: str  # 'HH:MM'
+    date: str
+    time: str
+    goal_id: Optional[str] = None
 
     @staticmethod
     def create(
         user_id: str,
         account_id: str,
-        category_id: str,
+        category: str,
         type: str,
         amount: float,
         note: str,
         date: str,
         time: str,
+        goal_id: Optional[str] = None,
     ) -> Optional["TransactionModel"]:
-        tx_id = str(uuid.uuid4())
+        if category not in TransactionCategory.list():
+            print(f"[Validation] Invalid category: {category}")
+            return None
 
+        tx_id = str(uuid.uuid4())
         conn = db.get_connection()
         cursor = conn.cursor()
         try:
             cursor.execute(
                 """
                 INSERT INTO transactions (
-                    transaction_id, user_id, account_id, category_id,
-                    type, amount, note, date, time
+                    transaction_id, user_id, account_id, category,
+                    type, amount, note, date, time, goal_id
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     tx_id,
                     user_id,
                     account_id,
-                    category_id,
+                    category,
                     type,
                     amount,
                     note,
                     date,
                     time,
+                    goal_id,
                 ),
             )
             conn.commit()
@@ -59,12 +89,13 @@ class TransactionModel:
                 transaction_id=tx_id,
                 user_id=user_id,
                 account_id=account_id,
-                category_id=category_id,
+                category=category,
                 type=type,
                 amount=amount,
                 note=note,
                 date=date,
                 time=time,
+                goal_id=goal_id,
             )
         except sqlite3.Error as e:
             print(f"[DB][Transaction] Error inserting transaction: {e}")
@@ -84,13 +115,12 @@ class TransactionModel:
                 SELECT t.transaction_id,
                        t.date,
                        t.time,
-                       c.name AS category_name,
+                       t.category,
                        t.note,
                        a.name AS account_name,
                        t.type,
                        t.amount
                 FROM transactions t
-                JOIN categories c ON t.category_id = c.category_id
                 JOIN financial_accounts a ON t.account_id = a.account_id
                 WHERE t.user_id = ?
                 ORDER BY t.date DESC, t.time DESC
@@ -119,9 +149,6 @@ class TransactionModel:
 
     @staticmethod
     def get_total_expense(user_id: str) -> float:
-        """
-        Mengambil total pengeluaran user untuk perhitungan alert.
-        """
         conn = db.get_connection()
         cursor = conn.cursor()
         try:

@@ -13,7 +13,7 @@ class SQLiteDB:
         conn = self.get_connection()
         cursor = conn.cursor()
 
-        # Add users table
+        # Users Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -31,7 +31,7 @@ class SQLiteDB:
             """
         )
 
-        # Add otp_codes table
+        # OTP Codes Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS otp_codes (
@@ -46,7 +46,7 @@ class SQLiteDB:
             """
         )
 
-        # Add sessions table
+        # Sessions Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS sessions (
@@ -60,11 +60,12 @@ class SQLiteDB:
             """
         )
 
-        # Add Profiles Table
+        # Profiles Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS profiles (
                 user_id TEXT PRIMARY KEY,
+                monthly_budget REAL DEFAULT 0,
                 target_savings REAL DEFAULT 0,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -90,20 +91,6 @@ class SQLiteDB:
             """
         )
 
-        # Categories Table
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS categories (
-                category_id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL,
-                name TEXT NOT NULL,
-                type TEXT NOT NULL, -- 'Income' atau 'Expense'
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (user_id) REFERENCES users(user_id)
-            )
-            """
-        )
-
         # Transactions Table
         cursor.execute(
             """
@@ -111,22 +98,22 @@ class SQLiteDB:
                 transaction_id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
                 account_id TEXT NOT NULL,
-                category_id TEXT NOT NULL,
-                type TEXT NOT NULL, -- 'Income' or 'Expense'
+                category TEXT NOT NULL,
+                type TEXT NOT NULL,
                 amount REAL NOT NULL,
                 note TEXT,
                 date TEXT NOT NULL,
                 time TEXT NOT NULL,
+                goal_id TEXT,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-
                 FOREIGN KEY (user_id) REFERENCES users(user_id),
                 FOREIGN KEY (account_id) REFERENCES financial_accounts(account_id),
-                FOREIGN KEY (category_id) REFERENCES categories(category_id)
+                FOREIGN KEY (goal_id) REFERENCES saving_goals(goal_id)
             )
             """
         )
 
-        # Alerts Table (DIPERBAIKI)
+        # Alerts Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS alerts (
@@ -156,9 +143,39 @@ class SQLiteDB:
             """
         )
 
+        # Category Budget
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS category_budgets (
+                budget_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                category TEXT NOT NULL, -- e.g., 'Food', 'Transport'
+                limit_amount REAL NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(user_id),
+                UNIQUE(user_id, category) -- Satu kategori cuma punya 1 budget
+            )
+        """
+        )
+
+        # Saving Goals
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS saving_goals (
+                goal_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                target_amount REAL NOT NULL,
+                current_amount REAL DEFAULT 0,
+                image_path TEXT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+            )
+        """
+        )
+
         conn.commit()
         conn.close()
 
 
-# Instance global agar bisa dipakai di file lain
 db = SQLiteDB()

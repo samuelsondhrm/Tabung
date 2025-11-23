@@ -2,8 +2,10 @@ from typing import Any, Dict
 
 from models.auth_model import AuthModel
 from models.user_model import UserModel
+from models.profile_model import FinancialAccountType
 from utils.password_hasher import PasswordHasher
 from controllers.notification_controller import NotificationManager
+from controllers.profile_controller import ProfileController
 
 
 # Dummy email service sender
@@ -17,6 +19,7 @@ class AuthController:
         self.password_hasher = PasswordHasher()
         self.user_model = UserModel
         self.notif_manager = NotificationManager()
+        self.profile_controller = ProfileController()
 
     def register(self, email: str, password: str, name: str) -> Dict[str, Any]:
         if not self.auth_model.is_email_available(email):
@@ -27,6 +30,11 @@ class AuthController:
 
         if not user:
             return {"success": False, "message": "Gagal membuat akun."}
+
+        self.profile_controller.add_financial_account(
+            user.user_id,
+            {"name": "Dompet Tunai", "type": FinancialAccountType.CASH, "balance": 0},
+        )
 
         otp_code = self.auth_model.generate_otp(email, "VERIFY")
         if otp_code:
