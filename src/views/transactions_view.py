@@ -199,13 +199,13 @@ def build_transactions_view(page: ft.Page, user_id: str) -> ft.View:
                         [
                             ft.Text(
                                 "Transactions",
-                                size=32,
+                                size=42,
                                 weight=ft.FontWeight.BOLD,
-                                color=theme.TEXT_DARK,
+                                color=theme.DARK_GREEN,
                             ),
                             ft.Text(
                                 "Expenses and incomes history",
-                                color=theme.TEXT_DARK,
+                                color=theme.DARK_GREEN,
                             ),
                         ],
                         spacing=2,

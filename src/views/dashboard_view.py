@@ -538,13 +538,13 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
         [
             ft.Text(
                 "Dashboard",
-                size=32,
+                size=42,
                 weight=ft.FontWeight.BOLD,
-                color=theme.TEXT_DARK,
+                color=theme.PRIMARY_GREEN,
             ),
             ft.Text(
                 "Tracker Expenses overview (last 30 days)",
-                color=theme.TEXT_DARK,
+                color=theme.DARK_GREEN,
             ),
         ],
         spacing=2,
