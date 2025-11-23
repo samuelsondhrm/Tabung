@@ -385,7 +385,10 @@ def uc03_test_app(page: ft.Page):
     Lightweight Flet app shell to test the current UI state (Use Case 03 flows).
     Run with: python src/main.py --ui
     """
-
+    page.fonts = {
+        "Alexandria": "font/Alexandria.ttf",
+    }
+    page.theme = ft.Theme(font_family="Alexandria")
     page.title = "Tabung • UC03 Demo"
     page.theme_mode = ft.ThemeMode.LIGHT
     page.bgcolor = theme.CREAM
@@ -419,7 +422,10 @@ def uc03_test_app(page: ft.Page):
         return build_login_view(page)
 
     def route_change(e: ft.RouteChangeEvent):
-        view = _build_view_for(e.route)
+        raw_route = e.route or "/"
+        route = raw_route.split("?", 1)[0]
+
+        view = _build_view_for(route)
         page.views.clear()
         page.views.append(view)
         page.update()

@@ -81,7 +81,7 @@ def build_sidebar(active_route: str, on_navigate: NavCallback) -> ft.Container:
     ]
 
     return ft.Container(
-        width=260,
+        width=180,
         bgcolor=theme.LIGHT_CREAM,
         padding=20,
         content=ft.Column(
@@ -176,6 +176,7 @@ def build_main_layout(
                 ],
                 spacing=0,
                 run_spacing=20,
+                expand=True,
             )
         ],
     )
