@@ -25,7 +25,6 @@ def run_test():
 
     controller = UserController()
 
-    # Data Dummy untuk Test
     test_email = "test@example.com"
     test_password = "passwordSangatRahasia123"
     test_name = "Pengguna Test"
@@ -34,7 +33,6 @@ def run_test():
     print(f"[TEST 1] Mencoba registrasi user: {test_email}")
     reg_data = {"email": test_email, "password": test_password, "name": test_name}
 
-    # Hapus user lama jika ada (untuk keperluan test ulang yang bersih)
     conn = db.get_connection()
     conn.execute("DELETE FROM users WHERE email = ?", (test_email,))
     conn.commit()
@@ -50,7 +48,7 @@ def run_test():
         )
     else:
         print(f"Registrasi Gagal: {result_reg['message']}")
-        return  # Stop test jika registrasi gagal
+        return
 
     print("-" * 30)
 
@@ -175,11 +173,9 @@ def run_test():
     user_expense_cats = tx_ctrl.get_user_categories(current_user_id, "Expense")
 
     if user_accounts and user_income_cats and user_expense_cats:
-        acc_id = user_accounts[0]["account_id"]  # Ambil ID akun pertama
-        inc_cat_id = user_income_cats[0]["category_id"]  # Ambil ID kategori Income
-        exp_cat_id = user_expense_cats[0][
-            "category_id"
-        ]  # Ambil ID kategori Expense (Jajan Kopi)
+        acc_id = user_accounts[0]["account_id"]
+        inc_cat_id = user_income_cats[0]["category_id"]
+        exp_cat_id = user_expense_cats[0]["category_id"]
 
         # 2. INPUT INCOME (Perbaiki Tanggal & ID)
         print("   > Menambah Income (Gaji)...")

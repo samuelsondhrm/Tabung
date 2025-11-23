@@ -1,6 +1,6 @@
-# src/controllers/alert_controller.py
 from typing import Dict, Any
 from datetime import datetime
+
 from models.profile_model import ProfileModel
 from models.transaction_model import TransactionModel
 from models.alert_model import AlertModel
@@ -28,14 +28,11 @@ class AlertController:
         if total_expense >= threshold_val:
             msg = (
                 f"PERINGATAN: Pengeluaran ({total_expense:,.0f}) "
-                f"melebihi {self.threshold_percentage*100:.0f}% "
+                f"melebihi {self.threshold_percentage * 100:.0f}% "
                 f"dari anggaran ({budget:,.0f})!"
             )
             condition = f"Expense >= {self.threshold_percentage} * Budget"
 
-            # [LOGIKA PENCEGAH SPAM]
-            # Cek apakah sudah ada alert serupa bulan ini di DB?
-            # Agar database tidak penuh dengan alert yang sama.
             current_month = datetime.now().strftime("%Y-%m")
             existing_alerts = AlertModel.get_alerts_by_user(user_id)
 
@@ -52,9 +49,6 @@ class AlertController:
             if not is_duplicate:
                 AlertModel.create_alert(user_id, msg, condition)
 
-            # PENTING: Tetap return True agar UI
-            # bisa menampilkan notifikasi (SnackBar/Popup)
-            # meskipun tidak disimpan lagi ke DB (karena duplikat).
             return {
                 "success": True,
                 "alert_triggered": True,
