@@ -1,7 +1,7 @@
 # Tabung - Personal Finance Tracker  
 ### IF2150 Software Engineering — Group 11
 
-Tabung is a desktop personal finance application built using **Python 3.12** and **Flet**.  
+Tabung is a desktop personal finance application built upon **Python v3.12** and **Flet**.  
 This repository contains its overview, initial setup, project structure, and team workflow guidelines.
 
 ## 🚀 Project Overview
