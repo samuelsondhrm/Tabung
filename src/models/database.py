@@ -126,6 +126,22 @@ class SQLiteDB:
         """
         )
 
+        # Notification Table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS notifications (
+                notif_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                message TEXT NOT NULL,
+                schedule DATETIME NOT NULL,
+                category TEXT,
+                is_sent INTEGER DEFAULT 0, -- 0: Pending, 1: Sent/Read
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+            )
+        """
+        )
+
         conn.commit()
         conn.close()
 

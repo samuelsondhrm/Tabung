@@ -7,6 +7,7 @@ import flet as ft
 from controllers.profile_controller import ProfileController
 from controllers.user_controller import UserController
 from controllers.report_controller import ReportController
+from controllers.notification_controller import NotificationManager
 from models.database import db
 from views import theme
 from views.dashboard_view import build_dashboard_view
@@ -233,6 +234,47 @@ def run_test():
         print(f"     [CHARTS] Dist. Expense: {data['charts']['expense_by_category']}")
     else:
         print(f"     Gagal: {res_report['message']}")
+
+    print("-" * 30)
+    # --- TEST 8: NOTIFIKASI (USE CASE 5) ---
+    print("[TEST 8] Testing Use Case 5: Notification Manager")
+
+    notif_manager = NotificationManager()
+
+    # 8.1 Set Reminder (Skenario: Set waktu 1 menit yang lalu agar langsung trigger)
+    from datetime import datetime, timedelta
+
+    now = datetime.now()
+    past_time = (now - timedelta(minutes=1)).strftime("%H:%M")  # 1 menit yang lalu
+
+    print(f"   > Set Daily Reminder (Simulasi waktu lewat: {past_time})...")
+    res_notif = notif_manager.set_daily_reminder(current_user_id, "23:59")
+    print(f"     Result: {res_notif['message']}")
+
+    # 8.2 Manual Insert untuk Test Trigger (Force insert waktu lampau)
+    from models.notification_model import Notification
+
+    print("   > Menyuntikkan notifikasi dummy yang 'jatuh tempo'...")
+    expired_schedule = datetime.now() - timedelta(minutes=5)
+    Notification.create(
+        current_user_id, "Cek budget makan siang!", expired_schedule, "Budget Alert"
+    )
+
+    # 8.3 Trigger Reminder
+    print("   > Memicu Trigger Reminder...")
+    active_notifs = notif_manager.trigger_reminders(current_user_id)
+
+    if active_notifs:
+        print(f"     [SUCCESS] Diterima {len(active_notifs)} notifikasi:")
+        for n in active_notifs:
+            print(f"       - [{n['category']} @ {n['time']}] {n['message']}")
+    else:
+        print("     [INFO] Tidak ada notifikasi yang perlu dikirim saat ini.")
+
+    # 8.4 Cek lagi
+    print("   > Cek ulang trigger (harus kosong)...")
+    active_notifs_2 = notif_manager.trigger_reminders(current_user_id)
+    print(f"     Jumlah notifikasi: {len(active_notifs_2)}")
 
 
 def uc03_test_app(page: ft.Page):
