@@ -9,6 +9,8 @@ from views import theme
 
 NavCallback = Callable[[str], None]
 
+SIDEBAR_WIDTH = 150
+
 
 def _sidebar_nav_item(
     label: str,
@@ -45,6 +47,20 @@ def _sidebar_section(title: str, items: list[ft.Control]) -> ft.Column:
 
 
 def build_sidebar(active_route: str, on_navigate: NavCallback) -> ft.Container:
+    LOGO_SRC = "img/logo-brown.png"
+
+    logo_image = ft.Image(
+        src=LOGO_SRC,
+        fit=ft.ImageFit.CONTAIN,
+    )
+
+    logo_block = ft.Container(
+        alignment=ft.alignment.center_left,
+        height=72,
+        padding=ft.padding.only(left=2, right=2),
+        content=logo_image,
+    )
+
     primary_items = [
         _sidebar_nav_item(
             "Dashboard",
@@ -61,9 +77,14 @@ def build_sidebar(active_route: str, on_navigate: NavCallback) -> ft.Container:
             on_navigate,
         ),
         _sidebar_nav_item(
-            "Reports", ft.icons.BAR_CHART_ROUNDED, "/reports", active_route, on_navigate
+            "Reports",
+            ft.icons.BAR_CHART_ROUNDED,
+            "/reports",
+            active_route,
+            on_navigate,
         ),
     ]
+
     settings_items = [
         _sidebar_nav_item(
             "Profile", ft.icons.PERSON_OUTLINED, "/profile", active_route, on_navigate
@@ -81,32 +102,14 @@ def build_sidebar(active_route: str, on_navigate: NavCallback) -> ft.Container:
     ]
 
     return ft.Container(
-        width=180,
+        width=SIDEBAR_WIDTH,
         bgcolor=theme.LIGHT_CREAM,
         padding=20,
+        border_radius=ft.border_radius.only(top_right=24, bottom_right=24),
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         content=ft.Column(
             [
-                ft.Row(
-                    [
-                        ft.Icon(ft.icons.SAVINGS_ROUNDED, color=theme.MAROON, size=34),
-                        ft.Column(
-                            [
-                                ft.Text(
-                                    "Tabung",
-                                    size=22,
-                                    weight=ft.FontWeight.BOLD,
-                                    color=theme.MAROON,
-                                ),
-                                ft.Text(
-                                    "Tracker Budget dan Keuangan",
-                                    size=12,
-                                    color=theme.TEXT_DARK,
-                                ),
-                            ],
-                            spacing=0,
-                        ),
-                    ]
-                ),
+                logo_block,
                 ft.Divider(),
                 ft.Column(primary_items, spacing=8),
                 ft.Divider(height=30),
@@ -148,6 +151,7 @@ def build_main_layout(
                 page.go(target)
 
     sidebar = build_sidebar(active_route, on_nav)
+
     main_area = ft.Container(
         bgcolor=theme.CREAM,
         padding=30,
