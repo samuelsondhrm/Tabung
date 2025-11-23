@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timedelta
 
 import flet as ft
 
 from controllers.profile_controller import ProfileController
-from controllers.user_controller import UserController
 from controllers.report_controller import ReportController
+from controllers.transaction_controller import TransactionController
+from controllers.user_controller import UserController
 from models.database import db
 from views import theme
 from views.dashboard_view import build_dashboard_view
@@ -158,11 +160,9 @@ def run_test():
     # --- TEST 7: REKAPITULASI KEUANGAN (USE CASE 4) ---
     print("[TEST 7] Testing Use Case 4: Melihat Rekapitulasi (Report)")
 
-    from controllers.transaction_controller import TransactionController
-
     tx_ctrl = TransactionController()
 
-    # Inisialisasi variabel agar Pyright tidak error (possibly unbound)
+    # [FIX] Inisialisasi variabel agar Pyright tidak error (possibly unbound)
     acc_id = None
     inc_cat_id = None
     exp_cat_id = None
@@ -255,7 +255,7 @@ def run_test():
         print(f"     Debug : {res_check.get('debug_info')}")
 
         # 8.2 Simulasi Pengeluaran Besar untuk Memicu Alert
-        # Gunakan variabel acc_id dan exp_cat_id yang sudah di-init (mungkin None)
+        # [FIX] Pastikan ID valid sebelum dipakai
         if acc_id and exp_cat_id:
             print("   > Menambah Pengeluaran Besar (Simulasi Breach)...")
             tx_ctrl.add_transaction(
@@ -288,6 +288,50 @@ def run_test():
 
     except ImportError:
         print("     [SKIP] File alert_controller.py atau alert_model.py belum dibuat.")
+
+    print("-" * 30)
+    # --- TEST 9: NOTIFIKASI (USE CASE 5) ---
+    print("[TEST 9] Testing Use Case 5: Notification Manager")
+
+    try:
+        from controllers.notification_controller import NotificationManager
+        from models.notification_model import Notification
+
+        notif_manager = NotificationManager()
+
+        # 9.1 Set Reminder
+        now = datetime.now()
+        past_time = (now - timedelta(minutes=1)).strftime("%H:%M")  # 1 menit yang lalu
+
+        print(f"   > Set Daily Reminder (Simulasi waktu lewat: {past_time})...")
+        res_notif = notif_manager.set_daily_reminder(current_user_id, "23:59")
+        print(f"     Result: {res_notif['message']}")
+
+        # 9.2 Manual Insert untuk Test Trigger
+        print("   > Menyuntikkan notifikasi dummy yang 'jatuh tempo'...")
+        expired_schedule = datetime.now() - timedelta(minutes=5)
+        Notification.create(
+            current_user_id,
+            "Cek budget makan siang!",
+            expired_schedule,
+            "Budget Alert",
+        )
+
+        # 9.3 Trigger Reminder
+        print("   > Memicu Trigger Reminder...")
+        active_notifs = notif_manager.trigger_reminders(current_user_id)
+
+        if active_notifs:
+            print(f"     [SUCCESS] Diterima {len(active_notifs)} notifikasi:")
+            for n in active_notifs:
+                print(f"       - [{n['category']} @ {n['time']}] {n['message']}")
+        else:
+            print("     [INFO] Tidak ada notifikasi yang perlu dikirim saat ini.")
+
+    except ImportError:
+        print(
+            "     [SKIP] File notification_controller.py atau notification_model.py belum dibuat."
+        )
 
 
 def uc03_test_app(page: ft.Page):
