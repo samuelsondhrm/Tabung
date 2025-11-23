@@ -28,7 +28,7 @@ class SQLiteDB:
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 last_login_at DATETIME
             )
-        """
+            """
         )
 
         # Add otp_codes table
@@ -43,7 +43,7 @@ class SQLiteDB:
                 attempts INTEGER DEFAULT 0,
                 consumed INTEGER DEFAULT 0
             )
-        """
+            """
         )
 
         # Add sessions table
@@ -57,7 +57,7 @@ class SQLiteDB:
                 revoked INTEGER DEFAULT 0,
                 FOREIGN KEY (user_id) REFERENCES users(user_id)
             )
-        """
+            """
         )
 
         # Add Profiles Table
@@ -70,7 +70,7 @@ class SQLiteDB:
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(user_id)
             )
-        """
+            """
         )
 
         # Financial Accounts Table
@@ -87,7 +87,7 @@ class SQLiteDB:
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(user_id)
             )
-        """
+            """
         )
 
         # Categories Table
@@ -101,7 +101,7 @@ class SQLiteDB:
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(user_id)
             )
-        """
+            """
         )
 
         # Transactions Table
@@ -123,7 +123,21 @@ class SQLiteDB:
                 FOREIGN KEY (account_id) REFERENCES financial_accounts(account_id),
                 FOREIGN KEY (category_id) REFERENCES categories(category_id)
             )
-        """
+            """
+        )
+
+        # Alerts Table (DIPERBAIKI)
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS alerts (
+                alert_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                message TEXT NOT NULL,
+                trigger_condition TEXT,
+                triggered_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+            )
+            """
         )
 
         # Notification Table
@@ -139,7 +153,7 @@ class SQLiteDB:
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(user_id)
             )
-        """
+            """
         )
 
         conn.commit()
