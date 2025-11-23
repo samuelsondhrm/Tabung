@@ -77,9 +77,9 @@ def _auth_hero(
 
 
 def build_login_view(page: ft.Page) -> ft.View:
-    email_field = ft.TextField(
-        label="Email Address",
-        prefix_icon=ft.icons.EMAIL_OUTLINED,
+    identifier_field = ft.TextField(
+        label="Email or Username",
+        prefix_icon=ft.icons.PERSON_OUTLINED,
         border_radius=theme.RADIUS,
         bgcolor="white",
         height=56,
@@ -97,36 +97,47 @@ def build_login_view(page: ft.Page) -> ft.View:
     error_text = ft.Text("", color=theme.EXPENSE_COLOR)
 
     def do_login(_):
-        email = (email_field.value or "").strip()
+        identifier = (identifier_field.value or "").strip()
         password = password_field.value or ""
-        if not email or not password:
-            error_text.value = "Mohon isi email dan password."
+        if not identifier or not password:
+            error_text.value = "Please fill in your email/username and password."
             page.update()
             return
-        result = auth_service.login(email, password)
+
+        result = auth_service.login(identifier, password)
         if not result.get("success"):
-            error_text.value = result.get("message", "Login gagal.")
+            error_text.value = result.get("message", "Login failed.")
             page.update()
             return
+
         user = result["user"]
+        session_id = result.get("session_id")
+
         page.session.set("user_id", user.user_id)
         page.session.set("user_email", user.email)
+        page.session.set("session_id", session_id)
+
+        if remember_me.value:
+            page.client_storage.set("remember_me", True)
+            page.client_storage.set("user_id", user.user_id)
+            page.client_storage.set("user_email", user.email)
+            page.client_storage.set("session_id", session_id)
+        else:
+            page.client_storage.remove("remember_me")
+            page.client_storage.remove("user_id")
+            page.client_storage.remove("user_email")
+            page.client_storage.remove("session_id")
+
         error_text.value = ""
         page.go("/dashboard")
 
     signup_text = ft.Text(
-        "Sign up",
-        weight=ft.FontWeight.BOLD,
-        color=theme.PRIMARY_GREEN,
+        "Sign up", weight=ft.FontWeight.BOLD, color=theme.PRIMARY_GREEN
     )
-
     signup_btn = ft.TextButton(
         content=signup_text,
         on_click=lambda _: page.go("/register"),
-        style=ft.ButtonStyle(
-            padding=0,
-            overlay_color="transparent",
-        ),
+        style=ft.ButtonStyle(padding=0, overlay_color="transparent"),
     )
 
     def on_signup_hover(e: ft.HoverEvent):
@@ -154,16 +165,14 @@ def build_login_view(page: ft.Page) -> ft.View:
                     color=theme.MAROON,
                 ),
                 ft.Text("Please login to your account", color=theme.TEXT_DARK),
-                email_field,
+                identifier_field,
                 password_field,
                 ft.Row(
                     [
                         remember_me,
                         ft.TextButton(
                             "Forgot password?",
-                            on_click=lambda _: _show_placeholder(
-                                page, "Recovery link akan tersedia nanti."
-                            ),
+                            on_click=lambda _: page.go("/forgot"),
                         ),
                     ],
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -201,8 +210,8 @@ def build_login_view(page: ft.Page) -> ft.View:
                 content=_auth_hero(
                     "Plan today,\nTrack wisely,\nThrive tomorrow.",
                     "Your modern way to track, plan, and grow your money — all in one trusted app.",
-                    logo_src="img/logo-white.png",  # placeholder logo
-                    hero_bg_src="img/login-bg.png",  # placeholder image gradient
+                    logo_src="img/logo-white.png",
+                    hero_bg_src="img/login-bg.png",
                 ),
                 expand=True,
             ),
@@ -215,17 +224,5 @@ def build_login_view(page: ft.Page) -> ft.View:
     return ft.View(
         route="/",
         bgcolor=theme.CREAM,
-        controls=[
-            ft.Container(
-                padding=40,
-                content=body,
-                expand=True,
-            )
-        ],
+        controls=[ft.Container(padding=40, content=body, expand=True)],
     )
-
-
-def _show_placeholder(page: ft.Page, message: str) -> None:
-    page.snack_bar = ft.SnackBar(ft.Text(message), bgcolor=theme.MAROON)
-    page.snack_bar.open = True
-    page.update()

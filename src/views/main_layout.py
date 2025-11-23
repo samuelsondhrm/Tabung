@@ -134,11 +134,13 @@ def build_main_layout(
     def on_nav(target: str):
         if target == "/logout":
             page.session.clear()
+            page.client_storage.remove("remember_user_id")
+            page.client_storage.remove("remember_session_id")
             page.go("/")
             return
         if target in ("/profile", "/support"):
             page.snack_bar = ft.SnackBar(
-                ft.Text("Halaman ini masih dalam pengembangan.", color=theme.CREAM),
+                ft.Text("This page is still under development.", color=theme.CREAM),
                 bgcolor=theme.MAROON,
             )
             page.snack_bar.open = True
