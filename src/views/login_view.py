@@ -3,7 +3,7 @@ from __future__ import annotations
 import flet as ft
 
 from views import theme
-from views.auth_utils import auth_service
+from utils.auth_utils import auth_service
 
 
 def _auth_hero(
