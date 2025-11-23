@@ -173,10 +173,34 @@ def open_add_transaction_dialog(
         if on_success_reload:
             on_success_reload()
 
-        page.snack_bar = ft.SnackBar(
-            ft.Text("Transaction added."),
-            bgcolor=theme.PRIMARY_GREEN,
-        )
+        alert_data = result.get("alert")
+
+        if alert_data and alert_data.get("alert_triggered"):
+            # Tampilkan Notifikasi PERINGATAN (Merah)
+            page.snack_bar = ft.SnackBar(
+                content=ft.Column(
+                    [
+                        ft.Text("Transaksi tersimpan.", color="white"),
+                        ft.Text(
+                            alert_data["message"],
+                            weight=ft.FontWeight.BOLD,
+                            color="white",
+                        ),
+                    ],
+                    spacing=2,
+                    tight=True,
+                ),
+                bgcolor=theme.EXPENSE_COLOR,  # Merah
+                show_close_icon=True,
+                duration=5000,  # Tampil lebih lama (5 detik)
+            )
+        else:
+            # Tampilkan Notifikasi Sukses Biasa (Hijau)
+            page.snack_bar = ft.SnackBar(
+                ft.Text("Transaction added."),
+                bgcolor=theme.PRIMARY_GREEN,
+            )
+
         page.snack_bar.open = True
         page.update()
 

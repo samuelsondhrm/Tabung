@@ -5,10 +5,14 @@ import sqlite3
 from models.database import db
 from models.transaction_model import TransactionModel
 
+# [PENTING] Baris ini sebelumnya hilang, sehingga menyebabkan NameError
+from controllers.alert_controller import AlertController
+
 
 class TransactionController:
     def __init__(self) -> None:
-        pass
+        # Inisialisasi AlertController agar bisa dipanggil saat transaksi dibuat
+        self.alert_ctrl = AlertController()
 
     # helper untuk dropdown
     def get_user_accounts(self, user_id: str) -> List[Dict[str, Any]]:
@@ -97,10 +101,20 @@ class TransactionController:
         # 3. update saldo akun
         self._update_account_balance(account_id, amount, tx_type)
 
+        # 4. CEK ALERT SECARA OTOMATIS (Integrasi Use Case 06)
+        # Jika transaksi adalah Expense, kita cek apakah budget jebol
+        alert_info = None
+        if tx_type == "Expense":
+            # Panggil AlertController yang sudah di-init di __init__
+            check_res = self.alert_ctrl.check_budget_status(user_id)
+            if check_res.get("alert_triggered"):
+                alert_info = check_res
+
         return {
             "success": True,
             "message": "Transaksi berhasil ditambahkan.",
             "data": tx,
+            "alert": alert_info,  # Kirim info alert ke View
         }
 
     def _update_account_balance(

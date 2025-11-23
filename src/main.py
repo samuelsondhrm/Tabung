@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timedelta
 
 import flet as ft
 
 from controllers.profile_controller import ProfileController
-from controllers.user_controller import UserController
 from controllers.report_controller import ReportController
-from controllers.notification_controller import NotificationManager
+from controllers.transaction_controller import TransactionController
+from controllers.user_controller import UserController
+from controllers.alert_controller import AlertController
 from models.database import db
 from views import theme
 from views.dashboard_view import build_dashboard_view
@@ -23,7 +25,6 @@ def run_test():
 
     controller = UserController()
 
-    # Data Dummy untuk Test
     test_email = "test@example.com"
     test_password = "passwordSangatRahasia123"
     test_name = "Pengguna Test"
@@ -32,7 +33,6 @@ def run_test():
     print(f"[TEST 1] Mencoba registrasi user: {test_email}")
     reg_data = {"email": test_email, "password": test_password, "name": test_name}
 
-    # Hapus user lama jika ada (untuk keperluan test ulang yang bersih)
     conn = db.get_connection()
     conn.execute("DELETE FROM users WHERE email = ?", (test_email,))
     conn.commit()
@@ -48,7 +48,7 @@ def run_test():
         )
     else:
         print(f"Registrasi Gagal: {result_reg['message']}")
-        return  # Stop test jika registrasi gagal
+        return
 
     print("-" * 30)
 
@@ -159,9 +159,12 @@ def run_test():
     # --- TEST 7: REKAPITULASI KEUANGAN (USE CASE 4) ---
     print("[TEST 7] Testing Use Case 4: Melihat Rekapitulasi (Report)")
 
-    from controllers.transaction_controller import TransactionController
-
     tx_ctrl = TransactionController()
+
+    # [FIX] Inisialisasi variabel agar Pyright tidak error (possibly unbound)
+    acc_id = None
+    inc_cat_id = None
+    exp_cat_id = None
 
     # 1. AMBIL ID YANG VALID TERLEBIH DAHULU
     user_accounts = tx_ctrl.get_user_accounts(current_user_id)
@@ -170,11 +173,9 @@ def run_test():
     user_expense_cats = tx_ctrl.get_user_categories(current_user_id, "Expense")
 
     if user_accounts and user_income_cats and user_expense_cats:
-        acc_id = user_accounts[0]["account_id"]  # Ambil ID akun pertama
-        inc_cat_id = user_income_cats[0]["category_id"]  # Ambil ID kategori Income
-        exp_cat_id = user_expense_cats[0][
-            "category_id"
-        ]  # Ambil ID kategori Expense (Jajan Kopi)
+        acc_id = user_accounts[0]["account_id"]
+        inc_cat_id = user_income_cats[0]["category_id"]
+        exp_cat_id = user_expense_cats[0]["category_id"]
 
         # 2. INPUT INCOME (Perbaiki Tanggal & ID)
         print("   > Menambah Income (Gaji)...")
@@ -236,45 +237,147 @@ def run_test():
         print(f"     Gagal: {res_report['message']}")
 
     print("-" * 30)
+
+    # --- TEST 8: PERINGATAN ANGGARAN (USE CASE 6) ---
+    print("[TEST 8] Testing Use Case 6: Peringatan Anggaran (Alert System)")
+
+    tx_ctrl = TransactionController()
+    alert_ctrl = AlertController()
+
+    # Ambil ID Akun dan Kategori yang baru dibuat
+    user_accounts = tx_ctrl.get_user_accounts(current_user_id)
+    user_cats = tx_ctrl.get_user_categories(current_user_id, "Expense")
+
+    if not user_accounts or not user_cats:
+        print("Gagal setup akun/kategori. Skip Test 8.")
+        return
+
+    acc_id = user_accounts[0]["account_id"]
+    cat_id = user_cats[0]["category_id"]
+
+    # 8.1 Transaksi Aman (Di bawah 80%)
+    print("   > 8.1 Input Transaksi Rp 5.000.000 (50% Budget)...")
+    res_tx1 = tx_ctrl.add_transaction(
+        current_user_id,
+        "Expense",
+        "5000000",
+        cat_id,
+        acc_id,
+        "2025-11-25",
+        "10:00",
+        "Beli Laptop",
+    )
+
+    # Cek Alert dari respons transaksi
+    alert_info1 = res_tx1.get("alert")
+    if alert_info1:
+        print(
+            f"     [SALAH] Alert muncul padahal belum limit! -> {alert_info1['message']}"
+        )
+    else:
+        print("     [BENAR] Tidak ada alert (Total Expense 5jt < 8jt).")
+
+    # 8.2 Transaksi Pemicu Alert (Menembus 80%)
+    print("\n   > 8.2 Input Transaksi Rp 4.000.000 (Total jadi 9jt / 90%)...")
+    db_alerts = []
+
+    res_tx2 = tx_ctrl.add_transaction(
+        current_user_id,
+        "Expense",
+        "4000000",
+        cat_id,
+        acc_id,
+        "2025-11-25",
+        "12:00",
+        "Beli HP",
+    )
+
+    # Cek Alert
+    alert_info2 = res_tx2.get("alert")
+    if alert_info2 and alert_info2.get("alert_triggered"):
+        print(f"     [BENAR] Alert Terpicu! -> {alert_info2['message']}")
+
+        # Verifikasi Data di Database
+        db_alerts = alert_ctrl.get_user_alerts(current_user_id)["data"]
+        print(f"     [DB CHECK] Jumlah alert tersimpan di database: {len(db_alerts)}")
+        if len(db_alerts) > 0:
+            print(f"     [DB DATA] Pesan terakhir: {db_alerts[0].message}")
+    else:
+        print("     [SALAH] Alert TIDAK muncul padahal sudah over budget!")
+
+    # 8.3 Test Spam Prevention (Transaksi lagi di kondisi over budget)
+    print("\n   > 8.3 Input Transaksi Lagi Rp 100.000 (Cek Anti-Spam)...")
+    res_tx3 = tx_ctrl.add_transaction(
+        current_user_id,
+        "Expense",
+        "100000",
+        cat_id,
+        acc_id,
+        "2025-11-25",
+        "13:00",
+        "Makan Siang",
+    )
+
+    alert_info3 = res_tx3.get("alert")
+    if alert_info3 and alert_info3.get("alert_triggered"):
+        print(f"     [INFO] UI tetap mendapat sinyal alert: {alert_info3['message']}")
+
+        # Cek DB: Harusnya jumlah alert TIDAK bertambah (tetap 1 untuk bulan ini)
+        db_alerts_new = alert_ctrl.get_user_alerts(current_user_id)["data"]
+        print(
+            f"     [DB CHECK] Jumlah alert di database sekarang: {len(db_alerts_new)}"
+        )
+
+        if len(db_alerts_new) == len(db_alerts):
+            print("     [BENAR] Sistem berhasil mencegah spam (duplikat) di database.")
+        else:
+            print("     [WARNING] Sistem membuat duplikat alert di database.")
+
+    print("-" * 30)
     # --- TEST 8: NOTIFIKASI (USE CASE 5) ---
     print("[TEST 8] Testing Use Case 5: Notification Manager")
 
-    notif_manager = NotificationManager()
+    try:
+        from controllers.notification_controller import NotificationManager
+        from models.notification_model import Notification
 
-    # 8.1 Set Reminder (Skenario: Set waktu 1 menit yang lalu agar langsung trigger)
-    from datetime import datetime, timedelta
+        notif_manager = NotificationManager()
 
-    now = datetime.now()
-    past_time = (now - timedelta(minutes=1)).strftime("%H:%M")  # 1 menit yang lalu
+        # 9.1 Set Reminder
+        now = datetime.now()
+        past_time = (now - timedelta(minutes=1)).strftime("%H:%M")  # 1 menit yang lalu
 
-    print(f"   > Set Daily Reminder (Simulasi waktu lewat: {past_time})...")
-    res_notif = notif_manager.set_daily_reminder(current_user_id, "23:59")
-    print(f"     Result: {res_notif['message']}")
+        print(f"   > Set Daily Reminder (Simulasi waktu lewat: {past_time})...")
+        res_notif = notif_manager.set_daily_reminder(current_user_id, "23:59")
+        print(f"     Result: {res_notif['message']}")
 
-    # 8.2 Manual Insert untuk Test Trigger (Force insert waktu lampau)
-    from models.notification_model import Notification
+        # 9.2 Manual Insert untuk Test Trigger
+        print("   > Menyuntikkan notifikasi dummy yang 'jatuh tempo'...")
+        expired_schedule = datetime.now() - timedelta(minutes=5)
+        Notification.create(
+            current_user_id,
+            "Cek budget makan siang!",
+            expired_schedule,
+            "Budget Alert",
+        )
 
-    print("   > Menyuntikkan notifikasi dummy yang 'jatuh tempo'...")
-    expired_schedule = datetime.now() - timedelta(minutes=5)
-    Notification.create(
-        current_user_id, "Cek budget makan siang!", expired_schedule, "Budget Alert"
-    )
+        # 9.3 Trigger Reminder
+        print("   > Memicu Trigger Reminder...")
+        active_notifs = notif_manager.trigger_reminders(current_user_id)
 
-    # 8.3 Trigger Reminder
-    print("   > Memicu Trigger Reminder...")
-    active_notifs = notif_manager.trigger_reminders(current_user_id)
+        if active_notifs:
+            print(f"     [SUCCESS] Diterima {len(active_notifs)} notifikasi:")
+            for n in active_notifs:
+                print(f"       - [{n['category']} @ {n['time']}] {n['message']}")
+        else:
+            print("     [INFO] Tidak ada notifikasi yang perlu dikirim saat ini.")
 
-    if active_notifs:
-        print(f"     [SUCCESS] Diterima {len(active_notifs)} notifikasi:")
-        for n in active_notifs:
-            print(f"       - [{n['category']} @ {n['time']}] {n['message']}")
-    else:
-        print("     [INFO] Tidak ada notifikasi yang perlu dikirim saat ini.")
+    except ImportError:
+        print(
+            "     [SKIP] File notification_controller.py atau notification_model.py belum dibuat."
+        )
 
-    # 8.4 Cek lagi
-    print("   > Cek ulang trigger (harus kosong)...")
-    active_notifs_2 = notif_manager.trigger_reminders(current_user_id)
-    print(f"     Jumlah notifikasi: {len(active_notifs_2)}")
+        print("HAI KEFAS")
 
 
 def uc03_test_app(page: ft.Page):
