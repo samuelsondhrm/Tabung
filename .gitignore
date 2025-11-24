@@ -25,3 +25,6 @@ build/
 
 # Flet build output (optional)
 flet_build/
+
+# Uploads images
+img/uploads/
