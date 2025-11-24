@@ -1,4 +1,5 @@
-from typing import Dict, Any
+# src/controllers/alert_controller.py
+from typing import Dict, Any, List
 from datetime import datetime
 
 from models.transaction_model import TransactionModel
@@ -7,9 +8,6 @@ from models.goal_budget_model import GoalBudgetModel
 
 
 class AlertController:
-    def __init__(self):
-        self.threshold_percentage = 0.8
-
     def check_budget_status(self, user_id: str) -> Dict[str, Any]:
         # 1. Hitung Total Budget Real-time
         budgets = GoalBudgetModel.get_budgets(user_id)
@@ -20,38 +18,56 @@ class AlertController:
 
         # 2. Hitung Pengeluaran
         total_expense = TransactionModel.get_total_expense(user_id)
-        threshold_val = total_budget_limit * self.threshold_percentage
+        ratio = total_expense / total_budget_limit
 
-        # 3. Cek Kondisi
-        if total_expense >= threshold_val:
-            msg = (
-                f"PERINGATAN: Pengeluaran ({total_expense:,.0f}) "
-                f"melebihi {self.threshold_percentage * 100:.0f}% "
-                f"dari anggaran ({total_budget_limit:,.0f})!"
-            )
-            condition = f"Expense >= {self.threshold_percentage} * Budget"
+        # 3. Ambil History Alert Bulan Ini
+        current_month = datetime.now().strftime("%Y-%m")
+        existing_alerts: List[Alert] = AlertModel.get_alerts_by_user(user_id)
 
-            current_month = datetime.now().strftime("%Y-%m")
-            existing_alerts: list[Alert] = AlertModel.get_alerts_by_user(user_id)
+        # Filter alert yang terjadi bulan ini saja
+        this_month_alerts = [
+            a
+            for a in existing_alerts
+            if a.triggered_at.strftime("%Y-%m") == current_month
+        ]
 
-            is_duplicate = False
-            for alert in existing_alerts:
-                if (
-                    alert.triggered_at.strftime("%Y-%m") == current_month
-                    and "anggaran" in alert.message.lower()
-                ):
-                    is_duplicate = True
-                    break
+        # Cek level mana yang sudah pernah dikirim
+        has_alert_50 = any("50%" in a.message for a in this_month_alerts)
+        has_alert_80 = any("80%" in a.message for a in this_month_alerts)
 
-            # Jika belum ada di DB bulan ini, simpan.
-            if not is_duplicate:
-                AlertModel.create_alert(user_id, msg, condition)
+        msg = ""
+        condition = ""
+        should_trigger = False
 
+        # 4. Logika Bertingkat
+        if ratio >= 1.0:
+            # Level > 100%: SELALU Trigger setiap transaksi
+            msg = f"CRITICAL: Budget Habis! Pengeluaran ({total_expense:,.0f}) sudah {ratio * 100:.0f}% dari anggaran."
+            condition = "Expense >= 100% Budget"
+            should_trigger = True
+
+        elif ratio >= 0.8 and not has_alert_80:
+            # Level 80%: Trigger sekali saja
+            msg = f"PERINGATAN: Pengeluaran ({total_expense:,.0f}) mencapai 80% dari anggaran."
+            condition = "Expense >= 80% Budget"
+            should_trigger = True
+
+        elif ratio >= 0.5 and not has_alert_50:
+            # Level 50%: Trigger sekali saja (dan jika belum kena 80%)
+            if not has_alert_80:
+                msg = f"INFO: Pengeluaran ({total_expense:,.0f}) mencapai 50% dari anggaran."
+                condition = "Expense >= 50% Budget"
+                should_trigger = True
+
+        # 5. Eksekusi
+        if should_trigger:
+            # Simpan ke DB agar tercatat di Dashboard
+            new_alert = AlertModel.create_alert(user_id, msg, condition)
             return {
                 "success": True,
                 "alert_triggered": True,
                 "message": msg,
-                "is_new_record": not is_duplicate,
+                "data": new_alert,
             }
 
         return {"success": True, "alert_triggered": False}

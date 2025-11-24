@@ -22,7 +22,7 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
     goals_data = GoalBudgetModel.get_goals(user_id)
     has_goals = len(goals_data) > 0
 
-    # UI Components Setup
+    # --- UI Components Setup ---
     tx_type_radio = ft.RadioGroup(
         value="Expense",
         content=ft.Row(
@@ -40,7 +40,7 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
         keyboard_type=ft.KeyboardType.NUMBER,
         bgcolor="white",
     )
-    # Fix: Handle None value in on_change
+
     amount_field.on_change = (
         lambda e: setattr(amount_field, "value", _format_amount(e.control.value or ""))
         or page.update()
@@ -105,8 +105,74 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
     )
     error_text = ft.Text("", color=theme.EXPENSE_COLOR)
 
+    # --- Helper untuk Menampilkan Alert Dialog ---
+    def _show_alert_dialog(alert_info: dict):
+        message = alert_info["message"]
+
+        # Tentukan Warna & Icon berdasarkan pesan (Info vs Warning)
+        is_info = "INFO" in message
+
+        # Default: Merah (Peringatan/Critical)
+        icon_color = theme.EXPENSE_COLOR
+        icon_icon = ft.icons.WARNING_ROUNDED
+        title_text = "PERINGATAN ANGGARAN"
+
+        if is_info:
+            # Kuning/Orange (Info 50%)
+            icon_color = "#E6A23C"
+            icon_icon = ft.icons.INFO_ROUNDED
+            title_text = "INFO ANGGARAN"
+
+        # Membuat Dialog Alert (Popup Tengah)
+        alert_dialog = ft.AlertDialog(
+            modal=True,
+            title=ft.Column(
+                [
+                    ft.Icon(icon_icon, size=50, color=icon_color),
+                    ft.Text(
+                        title_text, weight=ft.FontWeight.BOLD, color=icon_color, size=18
+                    ),
+                ],
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=10,
+            ),
+            content=ft.Container(
+                content=ft.Text(
+                    message,
+                    text_align=ft.TextAlign.CENTER,
+                    size=15,
+                    color=theme.TEXT_DARK,
+                ),
+                padding=ft.padding.symmetric(horizontal=10),
+                width=350,  # Lebar fix agar terlihat seperti card
+            ),
+            actions=[
+                ft.ElevatedButton(
+                    "Saya Mengerti",
+                    style=ft.ButtonStyle(
+                        bgcolor=icon_color,
+                        color="white",
+                        shape=ft.RoundedRectangleBorder(radius=8),
+                        padding=ft.padding.symmetric(horizontal=20, vertical=15),
+                    ),
+                    on_click=lambda e: _close_alert(e, alert_dialog),
+                )
+            ],
+            actions_alignment=ft.MainAxisAlignment.CENTER,
+            shape=ft.RoundedRectangleBorder(radius=16),
+            bgcolor="white",
+        )
+
+        page.dialog = alert_dialog
+        alert_dialog.open = True
+        page.update()
+
+    def _close_alert(e, dlg):
+        dlg.open = False
+        page.update()
+
+    # --- Fungsi Submit ---
     def submit(e):
-        # [FIX 1]: Handle None value for amount_field.value
         raw_amt = amount_field.value or ""
         amt = raw_amt.replace(".", "")
 
@@ -116,7 +182,6 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
             else None
         )
 
-        # [FIX 2]: Use 'or ""' to ensure string is passed, not None
         res = ctrl.add_transaction(
             user_id=user_id,
             tx_type=tx_type_radio.value or "Expense",
@@ -130,20 +195,33 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
         )
 
         if res["success"]:
+            # 1. Tutup Dialog Input Transaksi
             dialog.open = False
             page.update()
+
+            # 2. Refresh Dashboard di background
             on_success_reload()
-            page.snack_bar = ft.SnackBar(
-                ft.Text("Transaction Saved!"), bgcolor=theme.PRIMARY_GREEN
-            )
-            page.snack_bar.open = True
-            page.update()
+
+            # 3. Cek apakah ada Alert?
+            alert_info = res.get("alert")
+
+            if alert_info and alert_info.get("alert_triggered"):
+                # JIKA ADA ALERT: Tampilkan Popup Tengah
+                _show_alert_dialog(alert_info)
+            else:
+                # JIKA AMAN: Tampilkan SnackBar Sukses Biasa
+                page.snack_bar = ft.SnackBar(
+                    ft.Text("Transaksi berhasil disimpan!"), bgcolor=theme.PRIMARY_GREEN
+                )
+                page.snack_bar.open = True
+                page.update()
         else:
             error_text.value = res["message"]
             page.update()
 
     submit_btn.on_click = submit
 
+    # --- Main Transaction Dialog ---
     dialog = ft.AlertDialog(
         modal=True,
         bgcolor=theme.CREAM,
@@ -153,7 +231,6 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
             padding=20,
             content=ft.Column(
                 [
-                    # [FIX 3]: Use ft.FontWeight.BOLD instead of "bold"
                     ft.Text(
                         "Add Transaction",
                         size=22,
