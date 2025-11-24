@@ -15,19 +15,30 @@ class AuthModel:
         user = UserModel.find_by_email(email)
         return user is None
 
+    def is_name_available(self, name: str) -> bool:
+        conn = db.get_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                "SELECT 1 FROM users WHERE name = ? LIMIT 1",
+                (name,),
+            )
+            return cursor.fetchone() is None
+        finally:
+            conn.close()
+
     def generate_otp(self, email: str, purpose: str) -> str:
         code = str(uuid.uuid4().int)[-6:]
-        expires_at = datetime.now() + timedelta(minutes=10)  # 10 mins
+        expires_at = datetime.now() + timedelta(minutes=10)
 
         conn = db.get_connection()
         cursor = conn.cursor()
-
         try:
             cursor.execute(
                 """
-            INSERT INTO otp_codes (code, email, purpose, expires_at, issued_at)
-            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-        """,
+                INSERT INTO otp_codes (code, email, purpose, expires_at, issued_at)
+                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                """,
                 (code, email, purpose, expires_at),
             )
             conn.commit()
@@ -44,15 +55,14 @@ class AuthModel:
 
         cursor.execute(
             """
-            SELECT code, expires_at, consumed, attempts 
-            FROM otp_codes 
-            WHERE email = ? AND purpose = ? 
+            SELECT code, expires_at, consumed, attempts
+            FROM otp_codes
+            WHERE email = ? AND purpose = ?
             ORDER BY issued_at DESC LIMIT 1
-        """,
+            """,
             (email, purpose),
         )
         otp_data = cursor.fetchone()
-
         conn.close()
 
         if not otp_data:
@@ -72,8 +82,10 @@ class AuthModel:
     def consume_otp(self, code: str) -> None:
         conn = db.get_connection()
         cursor = conn.cursor()
-
-        cursor.execute("UPDATE otp_codes SET consumed = 1 WHERE code = ?", (code,))
+        cursor.execute(
+            "UPDATE otp_codes SET consumed = 1 WHERE code = ?",
+            (code,),
+        )
         conn.commit()
         conn.close()
 
@@ -83,13 +95,11 @@ class AuthModel:
 
         conn = db.get_connection()
         cursor = conn.cursor()
-
-        # Insert ke tabel sessions
         cursor.execute(
             """
-        INSERT INTO sessions (session_id, user_id, issued_at, expired_at, revoked)
-        VALUES (?, ?, CURRENT_TIMESTAMP, ?, 0)
-    """,
+            INSERT INTO sessions (session_id, user_id, issued_at, expired_at, revoked)
+            VALUES (?, ?, CURRENT_TIMESTAMP, ?, 0)
+            """,
             (session_id, user_id, expires_at),
         )
         conn.commit()
@@ -101,13 +111,12 @@ class AuthModel:
         conn = db.get_connection()
         cursor = conn.cursor()
         now = datetime.now()
-
         cursor.execute(
             """
-        UPDATE sessions 
-        SET revoked = 1, expired_at = ? 
-        WHERE session_id = ?
-    """,
+            UPDATE sessions 
+            SET revoked = 1, expired_at = ?
+            WHERE session_id = ?
+            """,
             (now, session_id),
         )
         conn.commit()

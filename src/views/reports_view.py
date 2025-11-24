@@ -210,17 +210,12 @@ def _category_grid_card(
     color: str = theme.PRIMARY_GREEN,
     is_placeholder: bool = False,
 ) -> ft.Container:
-    """
-    Kartu Kecil untuk Grid Kategori dengan Background Krem & Placeholder Gambar
-    """
-
-    # Placeholder Button (Kotak Tambah)
     if is_placeholder:
         return ft.Container(
             bgcolor="#D7C9B6",
             border_radius=theme.RADIUS,
             alignment=ft.alignment.center,
-            content=ft.Icon(ft.icons.ADD, color="white", size=40),
+            content=ft.Icon(ft.icons.ADD, color="white", size=50),
             height=190,
             ink=True,
         )
@@ -232,11 +227,17 @@ def _category_grid_card(
     viz_percent = max(0.0, min(percent, 1.0))
     percent_text = f"{viz_percent * 100:.0f}%"
 
-    # Logic Gambar
-    if image_src and image_src != "default":
-        icon_content = ft.Image(src=image_src, fit=ft.ImageFit.COVER, opacity=0.9)
-    else:
-        icon_content = ft.Icon(ft.icons.IMAGE, color="grey", size=30)
+    target_src = (
+        image_src if (image_src and image_src != "default") else "img/login-bg.png"
+    )
+
+    icon_content = ft.Image(
+        src=target_src,
+        fit=ft.ImageFit.COVER,
+        opacity=1.0,
+        expand=True,
+        width=float("inf"),
+    )
 
     return ft.Container(
         bgcolor=theme.CARD_BG,
@@ -251,22 +252,22 @@ def _category_grid_card(
         height=190,
         content=ft.Column(
             [
-                # Area Gambar
+                # Container Gambar
                 ft.Container(
                     height=80,
                     bgcolor="#EAE0D5",
-                    border_radius=8,
+                    border_radius=theme.RADIUS,
                     alignment=ft.alignment.center,
-                    content=icon_content,
                     clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                    content=icon_content,  # Konten gambar
                     expand=True,
                 ),
-                ft.Container(height=5),
+                ft.Container(height=2),
                 ft.Text(
                     category_name,
-                    weight=ft.FontWeight.BOLD,  # FIX: Gunakan Enum
+                    weight=ft.FontWeight.BOLD,
                     color=theme.TEXT_DARK,
-                    size=13,
+                    size=14,
                     max_lines=1,
                     overflow=ft.TextOverflow.ELLIPSIS,
                 ),
@@ -274,26 +275,24 @@ def _category_grid_card(
                     f"Target: {theme.format_currency(total_reference)}",
                     size=10,
                     color="grey",
-                    max_lines=2,
-                    overflow=ft.TextOverflow.ELLIPSIS,
+                    max_lines=1,
                 ),
                 ft.Container(height=5),
                 ft.ProgressBar(
-                    value=viz_percent, color=color, bgcolor="#E0D5C2", height=6
+                    value=viz_percent,
+                    color=color,
+                    bgcolor="#E0D5C2",
+                    height=6,
+                    border_radius=3,
                 ),
                 ft.Row(
                     [
                         ft.Text(
                             theme.format_currency(spent),
                             size=10,
-                            color=theme.TEXT_DARK,
-                            weight=ft.FontWeight.BOLD,  # FIX: Gunakan Enum
+                            weight=ft.FontWeight.BOLD,
                         ),
-                        ft.Text(
-                            percent_text,
-                            size=10,
-                            weight=ft.FontWeight.BOLD,  # FIX: Gunakan Enum
-                        ),
+                        ft.Text(percent_text, size=10, weight=ft.FontWeight.BOLD),
                     ],
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 ),
@@ -304,7 +303,6 @@ def _category_grid_card(
 
 
 def _section_container(title: str, content_control: ft.Control) -> ft.Container:
-    """Wrapper Box Besar untuk Grid Kategori"""
     return ft.Container(
         bgcolor="#EAE0D5",
         border_radius=theme.RADIUS,
@@ -324,7 +322,6 @@ def _section_container(title: str, content_control: ft.Control) -> ft.Container:
 
 def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
     def reload_page():
-        page.views.clear()
         page.go("/reports")
         page.update()
 
@@ -613,9 +610,9 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
             open_add_transaction_dialog(page, user_id, reload_page)
 
     fab = ft.FloatingActionButton(
-        icon=ft.icons.ADD,
+        content=ft.Icon(ft.icons.ADD, color=theme.LIGHT_CREAM),
         bgcolor=theme.PRIMARY_GREEN,
-        on_click=on_fab_click,
+        on_click=lambda _: open_add_transaction_dialog(page, user_id, reload_page),
     )
 
     body = ft.Column(

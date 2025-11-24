@@ -149,11 +149,12 @@ class SQLiteDB:
             CREATE TABLE IF NOT EXISTS category_budgets (
                 budget_id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
-                category TEXT NOT NULL, -- e.g., 'Food', 'Transport'
+                category TEXT NOT NULL,
                 limit_amount REAL NOT NULL,
+                image_path TEXT,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(user_id),
-                UNIQUE(user_id, category) -- Satu kategori cuma punya 1 budget
+                UNIQUE(user_id, category)
             )
         """
         )

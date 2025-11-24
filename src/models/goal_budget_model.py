@@ -11,7 +11,7 @@ class CategoryBudget:
     user_id: str
     category: str
     limit_amount: float
-    image_path: str = "assets/icons/default_budget.png"
+    image_path: str = "img/login-bg.png"
     spent_amount: float = 0.0
 
 
@@ -22,7 +22,7 @@ class SavingGoal:
     name: str
     target_amount: float
     current_amount: float
-    image_path: str = "assets/icons/default_goal.png"
+    image_path: str = "img/login-bg.png"
 
 
 class GoalBudgetModel:
@@ -32,8 +32,7 @@ class GoalBudgetModel:
         user_id: str, name: str, target: float, image: Optional[str] = None
     ) -> bool:
         goal_id = str(uuid.uuid4())
-        # Gunakan image jika ada, jika tidak pakai default
-        final_image = image if image else "assets/icons/default_goal.png"
+        final_image = image if image else "default"
 
         conn = db.get_connection()
         try:
@@ -71,18 +70,20 @@ class GoalBudgetModel:
     ) -> bool:
         budget_id = str(uuid.uuid4())
         # Placeholder agar variabel image terpakai (untuk pengembangan selanjutnya jika tabel budget support image)
-        _ = image
+        final_image = image if image else "default"
 
         conn = db.get_connection()
         try:
             conn.execute(
                 """
-                INSERT INTO category_budgets (budget_id, user_id, category, limit_amount)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO category_budgets (budget_id, user_id, category, limit_amount, image_path)
+                VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(user_id, category) 
-                DO UPDATE SET limit_amount = excluded.limit_amount
+                DO UPDATE SET 
+                    limit_amount = excluded.limit_amount,
+                    image_path = excluded.image_path
             """,
-                (budget_id, user_id, category, limit),
+                (budget_id, user_id, category, limit, final_image),
             )
             conn.commit()
             return True
@@ -97,7 +98,7 @@ class GoalBudgetModel:
         conn = db.get_connection()
         try:
             cursor = conn.execute(
-                "SELECT budget_id, user_id, category, limit_amount FROM category_budgets WHERE user_id = ?",
+                "SELECT budget_id, user_id, category, limit_amount, image_path FROM category_budgets WHERE user_id = ?",
                 (user_id,),
             )
             raw_data = cursor.fetchall()
@@ -113,15 +114,13 @@ class GoalBudgetModel:
                 )
                 spent = cur.fetchone()[0] or 0.0
 
-                img = "assets/icons/default_budget.png"
-
                 budgets.append(
                     CategoryBudget(
                         budget_id=r[0],
                         user_id=r[1],
                         category=r[2],
                         limit_amount=r[3],
-                        image_path=img,
+                        image_path=r[4] or "default",
                         spent_amount=spent,
                     )
                 )

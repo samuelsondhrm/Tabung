@@ -20,7 +20,6 @@ GAP = 16
 
 
 def format_currency(value: float | int) -> str:
-    # Format angka rupiah dengan ribuan dan koma dua digit
     try:
         return f"Rp{value:,.2f}".replace(",", "#").replace(".", ",").replace("#", ".")
     except (TypeError, ValueError):
@@ -28,7 +27,6 @@ def format_currency(value: float | int) -> str:
 
 
 def card_container(*controls: ft.Control, expand: bool | int = False) -> ft.Container:
-    # Reusable container for cards with padding, rounded corners, and drop shadow
     return ft.Container(
         content=ft.Column(list(controls), spacing=8),
         bgcolor=CARD_BG,

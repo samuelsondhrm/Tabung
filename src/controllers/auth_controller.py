@@ -1,16 +1,23 @@
-from typing import Any, Dict
+from __future__ import annotations
 
+import re
+from typing import Any, Dict, Optional
+
+from controllers.notification_controller import NotificationManager
 from models.auth_model import AuthModel
+from models.database import db
 from models.user_model import UserModel
 from models.profile_model import FinancialAccountType
 from utils.password_hasher import PasswordHasher
-from controllers.notification_controller import NotificationManager
 from controllers.profile_controller import ProfileController
+from utils.parse import parse_datetime
 
 
-# Dummy email service sender
 def send_otp_email(email: str, code: str, purpose: str):
-    print(f"[EMAIL SERVICE] Mengirim OTP ({purpose}) ke {email}: {code}")
+    print(f"[EMAIL SERVICE] Sending OTP ({purpose}) to {email}: {code}")
+
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class AuthController:
@@ -21,15 +28,57 @@ class AuthController:
         self.notif_manager = NotificationManager()
         self.profile_controller = ProfileController()
 
+    def _is_valid_email(self, email: str) -> bool:
+        return bool(_EMAIL_RE.match(email))
+
+    def _find_user_by_identifier(self, identifier: str) -> Optional[UserModel]:
+        identifier = identifier.strip()
+
+        if "@" in identifier:
+            return self.user_model.find_by_email(identifier)
+
+        conn = db.get_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                "SELECT * FROM users WHERE name = ? LIMIT 1",
+                (identifier,),
+            )
+            row = cursor.fetchone()
+        finally:
+            conn.close()
+
+        if not row:
+            return None
+
+        return UserModel(
+            user_id=row[0],
+            email=row[1],
+            password_hash=row[2],
+            name=row[3],
+            is_verified=bool(row[4]),
+            is_default=bool(row[5]),
+            created_at=parse_datetime(row[6]),
+            verified_at=parse_datetime(row[7]),
+            updated_at=parse_datetime(row[8]),
+            last_login_at=parse_datetime(row[9]),
+        )
+
     def register(self, email: str, password: str, name: str) -> Dict[str, Any]:
+        if not self._is_valid_email(email):
+            return {"success": False, "message": "Please enter a valid email address."}
+
         if not self.auth_model.is_email_available(email):
-            return {"success": False, "message": "Email sudah terdaftar."}
+            return {"success": False, "message": "This email is already registered."}
+
+        if not self.auth_model.is_name_available(name):
+            return {"success": False, "message": "Username is already taken."}
 
         password_hash = self.password_hasher.hash_password(password)
         user = self.user_model.create(email, password_hash, name)
 
         if not user:
-            return {"success": False, "message": "Gagal membuat akun."}
+            return {"success": False, "message": "Failed to create an account."}
 
         self.profile_controller.add_financial_account(
             user.user_id,
@@ -42,54 +91,93 @@ class AuthController:
             self.notif_manager.set_daily_reminder(user.user_id, "20:00")
             return {
                 "success": True,
-                "message": "Akun berhasil dibuat. Silakan verifikasi email Anda.",
+                "message": "Account created. Please verify your email using the OTP code.",
             }
 
         return {
             "success": True,
-            "message": "Akun berhasil dibuat, tetapi gagal mengirim OTP.",
+            "message": "Account created, but OTP delivery failed.",
         }
 
     def verify_email(self, email: str, otp_code: str) -> Dict[str, Any]:
         if not self.auth_model.validate_otp(email, "VERIFY", otp_code):
-            return {"success": False, "message": "Kode OTP salah atau kedaluwarsa."}
+            return {"success": False, "message": "Invalid or expired OTP code."}
 
         user = self.user_model.find_by_email(email)
         if not user:
-            return {"success": False, "message": "Akun tidak ditemukan."}
+            return {"success": False, "message": "Account not found."}
 
         self.auth_model.consume_otp(otp_code)
         user.verify()
 
         return {
             "success": True,
-            "message": "Verifikasi email berhasil! Akun siap digunakan.",
+            "message": "Email verified successfully. Your account is ready.",
         }
 
-    def login(self, email: str, raw_password: str) -> Dict[str, Any]:
-        user = self.user_model.find_by_email(email)
+    def login(self, identifier: str, raw_password: str) -> Dict[str, Any]:
+        user = self._find_user_by_identifier(identifier)
         if not user:
-            return {"success": False, "message": "Email atau password salah."}
+            return {"success": False, "message": "Invalid username/email or password."}
 
         if not user.is_verified:
             return {
                 "success": False,
-                "message": "Akun belum diverifikasi. Silakan cek email.",
+                "message": "Your account is not verified. Please check your email.",
             }
 
         is_valid = self.password_hasher.verify_password(
             raw_password, user.password_hash
         )
-
         if not is_valid:
-            return {"success": False, "message": "Email atau password salah."}
+            return {"success": False, "message": "Invalid username/email or password."}
 
         session_id = self.auth_model.issue_session(user.user_id)
         user.mark_login()
 
         return {
             "success": True,
-            "message": "Login berhasil.",
+            "message": "Login successful.",
             "session_id": session_id,
             "user": user,
         }
+
+    def request_password_reset(self, email: str) -> Dict[str, Any]:
+        if not self._is_valid_email(email):
+            return {"success": False, "message": "Please enter a valid email address."}
+
+        user = self.user_model.find_by_email(email)
+        if not user:
+            return {
+                "success": False,
+                "message": "No account is associated with this email.",
+            }
+
+        otp_code = self.auth_model.generate_otp(email, "RESET")
+        if otp_code:
+            send_otp_email(email, otp_code, "RESET")
+            return {
+                "success": True,
+                "message": "We sent an OTP to your email for password reset.",
+            }
+
+        return {"success": False, "message": "Failed to send OTP. Please try again."}
+
+    def reset_password(
+        self, email: str, otp_code: str, new_password: str
+    ) -> Dict[str, Any]:
+        if not self.auth_model.validate_otp(email, "RESET", otp_code):
+            return {"success": False, "message": "Invalid or expired OTP code."}
+
+        user = self.user_model.find_by_email(email)
+        if not user:
+            return {"success": False, "message": "Account not found."}
+
+        new_hash = self.password_hasher.hash_password(new_password)
+        ok = user.update_password(new_hash)
+        if not ok:
+            return {"success": False, "message": "Failed to update password."}
+
+        self.auth_model.consume_otp(otp_code)
+
+        return {"success": True, "message": "Password updated successfully."}

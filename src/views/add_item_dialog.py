@@ -20,7 +20,6 @@ def open_add_item_dialog(
         "Budget Name (e.g. Groceries)" if is_budget else "Goal Name (e.g. iPhone 15)"
     )
 
-    # --- INPUT FIELDS ---
     name_field = ft.TextField(
         label=name_label,
         hint_text="Input name...",
@@ -42,15 +41,15 @@ def open_add_item_dialog(
         content_padding=15,
     )
 
-    # --- IMAGE PICKER ---
-    # Fix: Definisi type eksplisit agar Pyright tidak menganggap ini Dict[str, None]
+    # State untuk gambar
     selected_image_state: Dict[str, Optional[str]] = {"path": None}
 
     def on_file_picked(e: ft.FilePickerResultEvent):
         if e.files:
             original_path = e.files[0].path
 
-            upload_dir = os.path.join("assets", "img", "uploads")
+            # Path penyimpanan di dalam assets
+            upload_dir = os.path.join("img", "uploads")
             os.makedirs(upload_dir, exist_ok=True)
 
             file_name = f"img_{int(time.time())}_{e.files[0].name}"
@@ -58,10 +57,10 @@ def open_add_item_dialog(
 
             try:
                 shutil.copy(original_path, dest_path)
-
+                # Simpan path relatif agar bisa dibaca Flet dari 'assets' root
                 relative_path_for_db = f"img/uploads/{file_name}"
-                selected_image_state["path"] = relative_path_for_db
 
+                selected_image_state["path"] = relative_path_for_db
                 img_control.src = relative_path_for_db
                 img_control.visible = True
                 icon_placeholder.visible = False
@@ -120,7 +119,6 @@ def open_add_item_dialog(
         spacing=5,
     )
 
-    # --- ACTIONS ---
     def close_dialog(e=None):
         dialog.open = False
         page.update()
@@ -132,10 +130,9 @@ def open_add_item_dialog(
             return
 
         try:
-            # Fix: Handle NoneType value
             raw_val = amount_field.value or "0"
             amount = float(raw_val.replace(".", ""))
-        except ValueError:  # Fix: Specific exception to satisfy Ruff
+        except ValueError:
             amount_field.error_text = "Invalid amount"
             page.update()
             return
