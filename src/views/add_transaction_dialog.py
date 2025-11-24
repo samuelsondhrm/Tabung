@@ -1,11 +1,11 @@
 from __future__ import annotations
-
 import re
 from datetime import datetime
-
 import flet as ft
 
 from controllers.transaction_controller import TransactionController
+from models.transaction_model import TransactionCategory
+from models.goal_budget_model import GoalBudgetModel
 from views import theme
 
 
@@ -13,20 +13,16 @@ def _format_amount(value: str) -> str:
     raw = re.sub(r"[^0-9]", "", value or "")
     if not raw:
         return ""
-    number = int(raw)
-    return f"{number:,}".replace(",", ".")
+    return f"{int(raw):,}".replace(",", ".")
 
 
-def open_add_transaction_dialog(
-    page: ft.Page,
-    user_id: str,
-    on_success_reload,
-):
+def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
     ctrl = TransactionController()
-
     accounts_data = ctrl.get_user_accounts(user_id)
-    categories_data = ctrl.get_user_categories(user_id, "Expense")
+    goals_data = GoalBudgetModel.get_goals(user_id)
+    has_goals = len(goals_data) > 0
 
+    # UI Components Setup
     tx_type_radio = ft.RadioGroup(
         value="Expense",
         content=ft.Row(
@@ -38,196 +34,128 @@ def open_add_transaction_dialog(
         ),
     )
 
-    amount_error = ft.Text("", color=theme.EXPENSE_COLOR, size=12)
-
-    def _on_amount_change(e: ft.ControlEvent):
-        amount_field.value = _format_amount(e.control.value)
-        page.update()
-
     amount_field = ft.TextField(
         label="Amount",
-        hint_text="0",
         prefix_text="Rp ",
-        border_radius=theme.RADIUS,
-        bgcolor="white",
         keyboard_type=ft.KeyboardType.NUMBER,
-        on_change=_on_amount_change,
+        bgcolor="white",
+    )
+    # Fix: Handle None value in on_change
+    amount_field.on_change = (
+        lambda e: setattr(amount_field, "value", _format_amount(e.control.value or ""))
+        or page.update()
     )
 
-    def _build_category_options(source: list[dict]) -> list[ft.dropdown.Option]:
-        if not source:
-            return [ft.dropdown.Option(key="", text="-- Tambahkan kategori dulu --")]
-        return [
-            ft.dropdown.Option(key=item["category_id"], text=item["name"])
-            for item in source
-        ]
+    goal_options = [ft.dropdown.Option(key=g.goal_id, text=g.name) for g in goals_data]
+    goal_dropdown = ft.Dropdown(
+        label="Select Saving Goal",
+        options=goal_options,
+        bgcolor="white",
+        visible=False,
+        border_radius=theme.RADIUS,
+    )
 
-    def _build_account_options(source: list[dict]) -> list[ft.dropdown.Option]:
-        if not source:
-            return [ft.dropdown.Option(key="", text="-- Tambahkan akun dulu --")]
-        return [
-            ft.dropdown.Option(
-                key=item["account_id"],
-                text=f"{item['name']} ({item['type']})",
-            )
-            for item in source
-        ]
+    no_goal_warning = ft.Container(
+        content=ft.Text("⚠️ Anda belum memiliki Saving Goal.", color="red", size=12),
+        visible=False,
+        padding=10,
+        bgcolor="#FFE5E5",
+        border_radius=theme.RADIUS,
+    )
+
+    submit_btn = ft.ElevatedButton("Submit", bgcolor=theme.PRIMARY_GREEN, color="white")
+
+    def on_category_change(e):
+        if e.control.value == TransactionCategory.SAVINGS:
+            goal_dropdown.visible = has_goals
+            no_goal_warning.visible = not has_goals
+            submit_btn.disabled = not has_goals
+        else:
+            goal_dropdown.visible = False
+            no_goal_warning.visible = False
+            submit_btn.disabled = False
+        page.update()
 
     category_dropdown = ft.Dropdown(
         label="Category",
-        options=_build_category_options(categories_data),
-        border_radius=theme.RADIUS,
+        options=[ft.dropdown.Option(c) for c in TransactionCategory.list()],
         bgcolor="white",
-        disabled=not categories_data,
+        value=TransactionCategory.FOOD,
+        on_change=on_category_change,
     )
+
     account_dropdown = ft.Dropdown(
-        label="Method",
-        options=_build_account_options(accounts_data),
-        border_radius=theme.RADIUS,
+        label="Financial Account",
+        options=[
+            ft.dropdown.Option(key=a["account_id"], text=f"{a['name']} ({a['type']})")
+            for a in accounts_data
+        ],
         bgcolor="white",
-        disabled=not accounts_data,
+        value=accounts_data[0]["account_id"] if accounts_data else "",
     )
 
     date_field = ft.TextField(
-        label="Date",
-        hint_text="YYYY-MM-DD",
-        border_radius=theme.RADIUS,
-        bgcolor="white",
-        value=datetime.now().strftime("%Y-%m-%d"),
-        dense=True,
+        label="Date", value=datetime.now().strftime("%Y-%m-%d"), dense=True, expand=2
     )
     time_field = ft.TextField(
-        label="Time",
-        hint_text="HH:MM",
-        border_radius=theme.RADIUS,
-        bgcolor="white",
-        value=datetime.now().strftime("%H:%M"),
-        dense=True,
+        label="Time", value=datetime.now().strftime("%H:%M"), dense=True, expand=1
     )
-
     note_field = ft.TextField(
-        label="Notes",
-        hint_text="Insert your notes here",
-        multiline=True,
-        min_lines=2,
-        max_lines=3,
-        border_radius=theme.RADIUS,
-        bgcolor="white",
+        label="Description", multiline=True, min_lines=2, bgcolor="white"
     )
-
     error_text = ft.Text("", color=theme.EXPENSE_COLOR)
-    dialog: ft.AlertDialog | None = None
 
-    def load_accounts():
-        accounts = ctrl.get_user_accounts(user_id)
-        account_dropdown.options = _build_account_options(accounts)
-        account_dropdown.disabled = not accounts
-        account_dropdown.value = accounts[0]["account_id"] if accounts else ""
+    def submit(e):
+        # [FIX 1]: Handle None value for amount_field.value
+        raw_amt = amount_field.value or ""
+        amt = raw_amt.replace(".", "")
 
-    def load_categories(tx_type: str):
-        categories = ctrl.get_user_categories(user_id, tx_type)
-        category_dropdown.options = _build_category_options(categories)
-        category_dropdown.disabled = not categories
-        category_dropdown.value = categories[0]["category_id"] if categories else ""
+        gid = (
+            goal_dropdown.value
+            if category_dropdown.value == TransactionCategory.SAVINGS
+            else None
+        )
 
-    load_accounts()
-    load_categories(tx_type_radio.value or "Expense")
-
-    def on_type_change(_):
-        load_categories(tx_type_radio.value or "Expense")
-        page.update()
-
-    tx_type_radio.on_change = on_type_change
-
-    def validate_amount() -> bool:
-        if not amount_field.value:
-            amount_error.value = "Nominal wajib diisi."
-            return False
-        amount_error.value = ""
-        return True
-
-    def submit_clicked(_):
-        if not validate_amount():
-            page.update()
-            return
-
-        amount_value = (amount_field.value or "").replace(".", "")
-        result = ctrl.add_transaction(
+        # [FIX 2]: Use 'or ""' to ensure string is passed, not None
+        res = ctrl.add_transaction(
             user_id=user_id,
             tx_type=tx_type_radio.value or "Expense",
-            amount_str=amount_value,
-            category_id=category_dropdown.value or "",
+            amount_str=amt,
+            category=category_dropdown.value or "Other",
             account_id=account_dropdown.value or "",
             date_str=date_field.value or "",
             time_str=time_field.value or "",
             note=note_field.value or "",
+            goal_id=gid,
         )
 
-        if not result["success"]:
-            error_text.value = result["message"]
+        if res["success"]:
+            dialog.open = False
             page.update()
-            return
-
-        if dialog:
-            dialog.open = False
-        if on_success_reload:
             on_success_reload()
-
-        alert_data = result.get("alert")
-
-        if alert_data and alert_data.get("alert_triggered"):
-            # Tampilkan Notifikasi PERINGATAN (Merah)
             page.snack_bar = ft.SnackBar(
-                content=ft.Column(
-                    [
-                        ft.Text("Transaksi tersimpan.", color="white"),
-                        ft.Text(
-                            alert_data["message"],
-                            weight=ft.FontWeight.BOLD,
-                            color="white",
-                        ),
-                    ],
-                    spacing=2,
-                    tight=True,
-                ),
-                bgcolor=theme.EXPENSE_COLOR,  # Merah
-                show_close_icon=True,
-                duration=5000,  # Tampil lebih lama (5 detik)
+                ft.Text("Transaction Saved!"), bgcolor=theme.PRIMARY_GREEN
             )
+            page.snack_bar.open = True
+            page.update()
         else:
-            # Tampilkan Notifikasi Sukses Biasa (Hijau)
-            page.snack_bar = ft.SnackBar(
-                ft.Text("Transaction added."),
-                bgcolor=theme.PRIMARY_GREEN,
-            )
+            error_text.value = res["message"]
+            page.update()
 
-        page.snack_bar.open = True
-        page.update()
-
-    def cancel_clicked(_):
-        if dialog:
-            dialog.open = False
-        page.update()
-
-    date_time_row = ft.Row(
-        [
-            ft.Container(expand=2, content=date_field),  # date lebih lebar
-            ft.Container(expand=1, content=time_field),  # time lebih kecil
-        ],
-        spacing=12,
-    )
+    submit_btn.on_click = submit
 
     dialog = ft.AlertDialog(
         modal=True,
         bgcolor=theme.CREAM,
         shape=ft.RoundedRectangleBorder(radius=theme.RADIUS),
         content=ft.Container(
-            width=420,
+            width=400,
             padding=20,
             content=ft.Column(
                 [
+                    # [FIX 3]: Use ft.FontWeight.BOLD instead of "bold"
                     ft.Text(
-                        "Add Transactions",
+                        "Add Transaction",
                         size=22,
                         weight=ft.FontWeight.BOLD,
                         color=theme.TEXT_DARK,
@@ -236,9 +164,10 @@ def open_add_transaction_dialog(
                     ft.Text("Type", weight=ft.FontWeight.BOLD),
                     tx_type_radio,
                     amount_field,
-                    amount_error,
-                    date_time_row,
+                    ft.Row([date_field, time_field]),
                     category_dropdown,
+                    goal_dropdown,
+                    no_goal_warning,
                     account_dropdown,
                     note_field,
                     error_text,
@@ -248,20 +177,14 @@ def open_add_transaction_dialog(
             ),
         ),
         actions=[
-            ft.TextButton("Cancel", on_click=cancel_clicked),
-            ft.ElevatedButton(
-                "Submit",
-                bgcolor=theme.PRIMARY_GREEN,
-                color="white",
-                style=ft.ButtonStyle(
-                    shape=ft.RoundedRectangleBorder(radius=theme.RADIUS)
-                ),
-                on_click=submit_clicked,
+            ft.TextButton(
+                "Cancel",
+                on_click=lambda _: setattr(dialog, "open", False) or page.update(),
             ),
+            submit_btn,
         ],
         actions_alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
     )
-
     page.dialog = dialog
     dialog.open = True
     page.update()

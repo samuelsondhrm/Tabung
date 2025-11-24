@@ -1,9 +1,9 @@
 from typing import Dict, Any
 from datetime import datetime
 
-from models.profile_model import ProfileModel
 from models.transaction_model import TransactionModel
-from models.alert_model import AlertModel
+from models.alert_model import AlertModel, Alert
+from models.goal_budget_model import GoalBudgetModel
 
 
 class AlertController:
@@ -11,30 +11,28 @@ class AlertController:
         self.threshold_percentage = 0.8
 
     def check_budget_status(self, user_id: str) -> Dict[str, Any]:
-        # 1. Ambil Profil & Budget
-        profile = ProfileModel.get_profile(user_id)
-        if not profile:
-            return {"success": False, "alert_triggered": False}
+        # 1. Hitung Total Budget Real-time
+        budgets = GoalBudgetModel.get_budgets(user_id)
+        total_budget_limit = sum(b.limit_amount for b in budgets)
 
-        budget = profile.target_savings
-        if budget <= 0:
+        if total_budget_limit <= 0:
             return {"success": False, "alert_triggered": False}
 
         # 2. Hitung Pengeluaran
         total_expense = TransactionModel.get_total_expense(user_id)
-        threshold_val = budget * self.threshold_percentage
+        threshold_val = total_budget_limit * self.threshold_percentage
 
         # 3. Cek Kondisi
         if total_expense >= threshold_val:
             msg = (
                 f"PERINGATAN: Pengeluaran ({total_expense:,.0f}) "
                 f"melebihi {self.threshold_percentage * 100:.0f}% "
-                f"dari anggaran ({budget:,.0f})!"
+                f"dari anggaran ({total_budget_limit:,.0f})!"
             )
             condition = f"Expense >= {self.threshold_percentage} * Budget"
 
             current_month = datetime.now().strftime("%Y-%m")
-            existing_alerts = AlertModel.get_alerts_by_user(user_id)
+            existing_alerts: list[Alert] = AlertModel.get_alerts_by_user(user_id)
 
             is_duplicate = False
             for alert in existing_alerts:

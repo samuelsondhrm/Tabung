@@ -2,6 +2,7 @@ from typing import Any, Dict, Optional
 from datetime import datetime
 
 from models.report_service import ReportService
+from models.goal_budget_model import GoalBudgetModel
 
 
 class ReportController:
@@ -32,38 +33,41 @@ class ReportController:
             end_date = end_date or e_def
 
         try:
+            # 1. Ambil Statistik Transaksi (Aktual)
             stats = self.report_service.get_total_income_expense(
                 user_id, start_date, end_date
             )
             expense_dist = self.report_service.get_category_distribution(
                 user_id, "Expense", start_date, end_date
             )
-            income_dist = self.report_service.get_category_distribution(
-                user_id, "Income", start_date, end_date
-            )
-            savings_data = self.report_service.get_savings_progress(
-                user_id, start_date, end_date
-            )
-            transactions = self.report_service.get_filtered_transactions(
-                user_id, start_date, end_date
-            )
+
+            # 2. Ambil Data Budget & Goals (Target)
+            category_budgets = GoalBudgetModel.get_budgets(user_id)
+            saving_goals = GoalBudgetModel.get_goals(user_id)
+
+            total_budget_target = sum(b.limit_amount for b in category_budgets)
+            total_saving_target = sum(g.target_amount for g in saving_goals)
+            current_total_savings = stats["net_balance"]
 
             report_data = {
                 "period": {"start": start_date, "end": end_date},
                 "statistics": stats,
                 "charts": {
                     "expense_by_category": expense_dist,
-                    "income_by_category": income_dist,
                 },
-                "savings_goal": savings_data,
-                "transactions_history": transactions,
+                "budget_info": {
+                    "monthly_budget": total_budget_target,
+                    "total_expense": stats["total_expense"],
+                    "category_budgets": category_budgets,
+                },
+                "savings_info": {
+                    "total_target": total_saving_target,
+                    "current_savings": current_total_savings,
+                    "goals_list": saving_goals,
+                },
             }
 
-            return {
-                "success": True,
-                "message": "Data laporan berhasil diambil.",
-                "data": report_data,
-            }
+            return {"success": True, "data": report_data}
 
         except Exception as e:
             return {

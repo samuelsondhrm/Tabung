@@ -7,7 +7,9 @@ from controllers.notification_controller import NotificationManager
 from models.auth_model import AuthModel
 from models.database import db
 from models.user_model import UserModel
+from models.profile_model import FinancialAccountType
 from utils.password_hasher import PasswordHasher
+from controllers.profile_controller import ProfileController
 from utils.parse import parse_datetime
 
 
@@ -24,6 +26,7 @@ class AuthController:
         self.password_hasher = PasswordHasher()
         self.user_model = UserModel
         self.notif_manager = NotificationManager()
+        self.profile_controller = ProfileController()
 
     def _is_valid_email(self, email: str) -> bool:
         return bool(_EMAIL_RE.match(email))
@@ -76,6 +79,11 @@ class AuthController:
 
         if not user:
             return {"success": False, "message": "Failed to create an account."}
+
+        self.profile_controller.add_financial_account(
+            user.user_id,
+            {"name": "Dompet Tunai", "type": FinancialAccountType.CASH, "balance": 0},
+        )
 
         otp_code = self.auth_model.generate_otp(email, "VERIFY")
         if otp_code:

@@ -50,11 +50,10 @@ class ReportService:
         try:
             cursor.execute(
                 """
-                SELECT c.name, SUM(t.amount) as total
-                FROM transactions t
-                JOIN categories c ON t.category_id = c.category_id
-                WHERE t.user_id = ? AND t.type = ? AND t.date BETWEEN ? AND ?
-                GROUP BY c.name
+                SELECT category, SUM(amount) as total
+                FROM transactions
+                WHERE user_id = ? AND type = ? AND date BETWEEN ? AND ?
+                GROUP BY category
                 ORDER BY total DESC
             """,
                 (user_id, tx_type, start_date, end_date),
@@ -73,11 +72,10 @@ class ReportService:
         try:
             cursor.execute(
                 """
-                SELECT t.date, c.name, t.type, t.amount, t.note
-                FROM transactions t
-                JOIN categories c ON t.category_id = c.category_id
-                WHERE t.user_id = ? AND t.date BETWEEN ? AND ?
-                ORDER BY t.date DESC, t.time DESC
+                SELECT date, time, category, type, amount, note
+                FROM transactions
+                WHERE user_id = ? AND date BETWEEN ? AND ?
+                ORDER BY date DESC, time DESC
             """,
                 (user_id, start_date, end_date),
             )

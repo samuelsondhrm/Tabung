@@ -10,6 +10,7 @@ import flet as ft
 from controllers.profile_controller import ProfileController
 from controllers.transaction_controller import TransactionController
 from models.database import db
+from models.profile_model import ProfileModel
 from views import theme
 from views.add_transaction_dialog import open_add_transaction_dialog
 from views.main_layout import build_main_layout
@@ -319,7 +320,7 @@ def _budget_overview_card(
             ft.Column(
                 [
                     ft.Text(
-                        f"{theme.format_currency(summary.balance)} / {theme.format_currency(target)} ({progress*100:.0f}%)",
+                        f"{theme.format_currency(summary.balance)} / {theme.format_currency(target)} ({progress * 100:.0f}%)",
                         color=theme.TEXT_DARK,
                     ),
                     ft.ProgressBar(
@@ -529,8 +530,8 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
     profile_result = profile_ctrl.get_profile_data(user_id)
     target = 0.0
     if profile_result.get("success"):
-        profile = profile_result["data"]
-        target = profile.target_savings or 0
+        profile: ProfileModel = profile_result["data"]
+        target = profile.monthly_budget or 0
 
     recent = tx_ctrl.get_user_transactions(user_id, limit=5, page=1)
 
