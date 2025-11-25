@@ -138,6 +138,22 @@ def run_app(page: ft.Page):
     page.scroll = ft.ScrollMode.AUTO
     page.update()
 
+    def check_auto_login():
+        if page.client_storage.contains_key("remember_me"):
+            remember_me = page.client_storage.get("remember_me")
+            if remember_me:
+                user_id = page.client_storage.get("user_id")
+                user_email = page.client_storage.get("user_email")
+                session_id = page.client_storage.get("session_id")
+
+                if user_id and user_email and session_id:
+                    # Restore session
+                    page.session.set("user_id", user_id)
+                    page.session.set("user_email", user_email)
+                    page.session.set("session_id", session_id)
+                    return True
+        return False
+
     def _build_view_for(route: str) -> ft.View:
         user_id = page.session.get("user_id")
         if route in ("/", "/login"):
@@ -175,7 +191,12 @@ def run_app(page: ft.Page):
         page.update()
 
     page.on_route_change = route_change
-    page.go("/")
+
+    # Check for auto-login and redirect to dashboard if logged in
+    if check_auto_login():
+        page.go("/dashboard")
+    else:
+        page.go("/")
 
 
 if __name__ == "__main__":
