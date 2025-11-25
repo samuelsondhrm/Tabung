@@ -5,6 +5,7 @@ import flet as ft
 
 from controllers.profile_controller import ProfileController
 from controllers.user_controller import UserController
+from models.profile_model import FinancialAccountType
 from models.user_model import UserModel
 from views import theme
 from views.main_layout import build_main_layout
@@ -351,6 +352,236 @@ def _account_actions_section(page: ft.Page) -> ft.Container:
     )
 
 
+def _financial_accounts_section(
+    page: ft.Page, user_id: str, profile_controller: ProfileController
+) -> ft.Container:
+    """Section for managing financial accounts"""
+
+    # Container for accounts list
+    accounts_column = ft.Column(spacing=8)
+
+    def load_accounts():
+        """Load and display all financial accounts"""
+        accounts_column.controls.clear()
+
+        profile_result = profile_controller.get_profile_data(user_id)
+        if not profile_result.get("success"):
+            accounts_column.controls.append(
+                ft.Text(
+                    "No accounts found", color=theme.TEXT_DARK, opacity=0.5, italic=True
+                )
+            )
+            page.update()
+            return
+
+        profile = profile_result.get("data")
+        accounts = profile.accounts if profile else []
+
+        if not accounts:
+            accounts_column.controls.append(
+                ft.Text(
+                    "No accounts yet. Add your first account below.",
+                    color=theme.TEXT_DARK,
+                    opacity=0.5,
+                    italic=True,
+                )
+            )
+        else:
+            for account in accounts:
+                account_card = ft.Container(
+                    bgcolor="white",
+                    border_radius=theme.RADIUS,
+                    padding=15,
+                    content=ft.Row(
+                        [
+                            ft.Container(
+                                width=48,
+                                height=48,
+                                border_radius=24,
+                                bgcolor=theme.PRIMARY_GREEN
+                                if account.is_default
+                                else theme.LIGHT_CREAM,
+                                alignment=ft.alignment.center,
+                                content=ft.Icon(
+                                    ft.icons.ACCOUNT_BALANCE_WALLET,
+                                    color="white"
+                                    if account.is_default
+                                    else theme.TEXT_DARK,
+                                    size=24,
+                                ),
+                            ),
+                            ft.Column(
+                                [
+                                    ft.Row(
+                                        [
+                                            ft.Text(
+                                                account.name,
+                                                size=15,
+                                                weight=ft.FontWeight.BOLD,
+                                                color=theme.TEXT_DARK,
+                                            ),
+                                            ft.Container(
+                                                content=ft.Text(
+                                                    "DEFAULT",
+                                                    size=10,
+                                                    color="white",
+                                                    weight=ft.FontWeight.BOLD,
+                                                ),
+                                                bgcolor=theme.PRIMARY_GREEN,
+                                                padding=ft.padding.symmetric(
+                                                    horizontal=6, vertical=2
+                                                ),
+                                                border_radius=4,
+                                                visible=account.is_default,
+                                            ),
+                                        ],
+                                        spacing=8,
+                                    ),
+                                    ft.Text(
+                                        f"{account.type} • {theme.format_currency(account.balance)}",
+                                        size=12,
+                                        color=theme.TEXT_DARK,
+                                        opacity=0.7,
+                                    ),
+                                ],
+                                spacing=4,
+                                expand=True,
+                            ),
+                        ],
+                        spacing=12,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                )
+                accounts_column.controls.append(account_card)
+
+        page.update()
+
+    # Initial load
+    load_accounts()
+
+    # Add account dialog fields
+    account_name_field = ft.TextField(
+        label="Account Name",
+        hint_text="e.g., Main Wallet, BCA Savings",
+        border_radius=theme.RADIUS,
+        bgcolor="white",
+        prefix_icon=ft.icons.LABEL_OUTLINE,
+    )
+
+    account_type_dropdown = ft.Dropdown(
+        label="Account Type",
+        border_radius=theme.RADIUS,
+        bgcolor="white",
+        options=[
+            ft.dropdown.Option(acc_type) for acc_type in FinancialAccountType.list()
+        ],
+        value=FinancialAccountType.CASH,
+    )
+
+    initial_balance_field = ft.TextField(
+        label="Initial Balance",
+        hint_text="0",
+        border_radius=theme.RADIUS,
+        bgcolor="white",
+        prefix_icon=ft.icons.PAYMENTS_OUTLINED,
+        keyboard_type=ft.KeyboardType.NUMBER,
+        suffix_text="IDR",
+        value="0",
+    )
+
+    account_number_field = ft.TextField(
+        label="Account Number (Optional)",
+        hint_text="For bank accounts",
+        border_radius=theme.RADIUS,
+        bgcolor="white",
+        prefix_icon=ft.icons.NUMBERS,
+    )
+
+    def add_account(_):
+        name = (account_name_field.value or "").strip()
+        acc_type = account_type_dropdown.value
+        acc_number = (account_number_field.value or "").strip() or None
+
+        try:
+            balance = float(initial_balance_field.value or 0)
+        except ValueError:
+            _show_snackbar(page, "Please enter a valid balance", is_error=True)
+            return
+
+        if not name:
+            _show_snackbar(page, "Please enter an account name", is_error=True)
+            return
+
+        if balance < 0:
+            _show_snackbar(page, "Balance cannot be negative", is_error=True)
+            return
+
+        account_data = {
+            "name": name,
+            "type": acc_type,
+            "balance": balance,
+            "account_number": acc_number,
+        }
+
+        result = profile_controller.add_financial_account(user_id, account_data)
+
+        if result["success"]:
+            _show_snackbar(page, "Financial account added successfully!")
+            account_name_field.value = ""
+            account_number_field.value = ""
+            initial_balance_field.value = "0"
+            account_type_dropdown.value = FinancialAccountType.CASH
+            load_accounts()
+        else:
+            _show_snackbar(page, result["message"], is_error=True)
+
+    add_account_btn = ft.ElevatedButton(
+        "Add Account",
+        bgcolor=theme.PRIMARY_GREEN,
+        color="white",
+        height=48,
+        icon=ft.icons.ADD_CARD,
+        style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=theme.RADIUS)),
+        on_click=add_account,
+    )
+
+    return theme.card_container(
+        ft.Text(
+            "Financial Accounts",
+            size=18,
+            weight=ft.FontWeight.BOLD,
+            color=theme.TEXT_DARK,
+        ),
+        ft.Divider(height=1, color="#D9D2C3"),
+        ft.Text(
+            "Manage your financial accounts",
+            size=12,
+            color=theme.TEXT_DARK,
+            opacity=0.6,
+        ),
+        accounts_column,
+        ft.Divider(height=1, color="#D9D2C3"),
+        ft.Text(
+            "Add New Account",
+            size=14,
+            weight=ft.FontWeight.BOLD,
+            color=theme.TEXT_DARK,
+        ),
+        account_name_field,
+        account_type_dropdown,
+        initial_balance_field,
+        account_number_field,
+        ft.Text(
+            "💡 These accounts will be available when adding transactions",
+            size=12,
+            color=theme.TEXT_DARK,
+            opacity=0.6,
+            italic=True,
+        ),
+        add_account_btn,
+    )
+
+
 def build_profile_view(page: ft.Page, user_id: str) -> ft.View:
     """Build the profile view"""
     user_controller = UserController()
@@ -367,6 +598,7 @@ def build_profile_view(page: ft.Page, user_id: str) -> ft.View:
     personal_info = _personal_info_section(page, user, user_controller)
     password_section = _password_section(page, user, user_controller)
     financial_settings = _financial_settings_section(page, user_id, profile_controller)
+    financial_accounts = _financial_accounts_section(page, user_id, profile_controller)
     account_actions = _account_actions_section(page)
 
     # Layout
@@ -383,6 +615,7 @@ def build_profile_view(page: ft.Page, user_id: str) -> ft.View:
     right_column = ft.Column(
         [
             financial_settings,
+            financial_accounts,
             account_actions,
         ],
         spacing=theme.GAP,
