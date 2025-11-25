@@ -5,6 +5,7 @@ from typing import Optional, Dict
 import flet as ft
 
 from controllers.report_controller import ReportController, ReportData
+from models.goal_budget_model import GoalBudgetModel
 from views import theme
 from views.main_layout import build_main_layout
 from views.add_transaction_dialog import open_add_transaction_dialog
@@ -209,6 +210,7 @@ def _category_grid_card(
     image_src: Optional[str] = None,
     color: str = theme.PRIMARY_GREEN,
     is_placeholder: bool = False,
+    on_delete=None,
 ) -> ft.Container:
     if is_placeholder:
         return ft.Container(
@@ -239,6 +241,26 @@ def _category_grid_card(
         width=float("inf"),
     )
 
+    # Delete button (only if on_delete callback provided)
+    delete_btn = None
+    if on_delete:
+        delete_btn = ft.Container(
+            content=ft.IconButton(
+                icon=ft.icons.CLOSE,
+                icon_size=16,
+                icon_color="white",
+                bgcolor=theme.EXPENSE_COLOR,
+                on_click=lambda _: on_delete(),
+                style=ft.ButtonStyle(
+                    shape=ft.CircleBorder(),
+                    padding=4,
+                ),
+            ),
+            alignment=ft.alignment.top_right,
+            right=5,
+            top=5,
+        )
+
     return ft.Container(
         bgcolor=theme.CARD_BG,
         border_radius=theme.RADIUS,
@@ -250,54 +272,116 @@ def _category_grid_card(
             offset=ft.Offset(0, 4),
         ),
         height=190,
-        content=ft.Column(
+        clip_behavior=ft.ClipBehavior.NONE,
+        content=ft.Stack(
             [
-                # Container Gambar
-                ft.Container(
-                    height=80,
-                    bgcolor="#EAE0D5",
-                    border_radius=theme.RADIUS,
-                    alignment=ft.alignment.center,
-                    clip_behavior=ft.ClipBehavior.HARD_EDGE,
-                    content=icon_content,  # Konten gambar
-                    expand=True,
-                ),
-                ft.Container(height=2),
-                ft.Text(
-                    category_name,
-                    weight=ft.FontWeight.BOLD,
-                    color=theme.TEXT_DARK,
-                    size=14,
-                    max_lines=1,
-                    overflow=ft.TextOverflow.ELLIPSIS,
-                ),
-                ft.Text(
-                    f"Target: {theme.format_currency(total_reference)}",
-                    size=10,
-                    color="grey",
-                    max_lines=1,
-                ),
-                ft.Container(height=5),
-                ft.ProgressBar(
-                    value=viz_percent,
-                    color=color,
-                    bgcolor="#E0D5C2",
-                    height=6,
-                    border_radius=3,
-                ),
-                ft.Row(
+                ft.Column(
                     [
-                        ft.Text(
-                            theme.format_currency(spent),
-                            size=10,
-                            weight=ft.FontWeight.BOLD,
+                        # Container Gambar
+                        ft.Container(
+                            height=80,
+                            bgcolor="#EAE0D5",
+                            border_radius=theme.RADIUS,
+                            alignment=ft.alignment.center,
+                            clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                            content=icon_content,  # Konten gambar
+                            expand=True,
                         ),
-                        ft.Text(percent_text, size=10, weight=ft.FontWeight.BOLD),
+                        ft.Container(height=2),
+                        ft.Text(
+                            category_name,
+                            weight=ft.FontWeight.BOLD,
+                            color=theme.TEXT_DARK,
+                            size=14,
+                            max_lines=1,
+                            overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
+                        ft.Text(
+                            f"Target: {theme.format_currency(total_reference)}",
+                            size=10,
+                            color="grey",
+                            max_lines=1,
+                        ),
+                        ft.Container(height=5),
+                        ft.ProgressBar(
+                            value=viz_percent,
+                            color=color,
+                            bgcolor="#E0D5C2",
+                            height=6,
+                            border_radius=3,
+                        ),
+                        ft.Row(
+                            [
+                                ft.Text(
+                                    theme.format_currency(spent),
+                                    size=10,
+                                    weight=ft.FontWeight.BOLD,
+                                ),
+                                ft.Text(
+                                    percent_text, size=10, weight=ft.FontWeight.BOLD
+                                ),
+                            ],
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        ),
                     ],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    spacing=2,
                 ),
-            ],
-            spacing=2,
+                delete_btn,
+            ]
+            if delete_btn
+            else [
+                ft.Column(
+                    [
+                        # Container Gambar
+                        ft.Container(
+                            height=80,
+                            bgcolor="#EAE0D5",
+                            border_radius=theme.RADIUS,
+                            alignment=ft.alignment.center,
+                            clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                            content=icon_content,
+                            expand=True,
+                        ),
+                        ft.Container(height=2),
+                        ft.Text(
+                            category_name,
+                            weight=ft.FontWeight.BOLD,
+                            color=theme.TEXT_DARK,
+                            size=14,
+                            max_lines=1,
+                            overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
+                        ft.Text(
+                            f"Target: {theme.format_currency(total_reference)}",
+                            size=10,
+                            color="grey",
+                            max_lines=1,
+                        ),
+                        ft.Container(height=5),
+                        ft.ProgressBar(
+                            value=viz_percent,
+                            color=color,
+                            bgcolor="#E0D5C2",
+                            height=6,
+                            border_radius=3,
+                        ),
+                        ft.Row(
+                            [
+                                ft.Text(
+                                    theme.format_currency(spent),
+                                    size=10,
+                                    weight=ft.FontWeight.BOLD,
+                                ),
+                                ft.Text(
+                                    percent_text, size=10, weight=ft.FontWeight.BOLD
+                                ),
+                            ],
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        ),
+                    ],
+                    spacing=2,
+                ),
+            ]
         ),
     )
 
@@ -451,6 +535,14 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
 
         grid_items = []
         for b in category_budgets:
+
+            def make_delete_budget(budget_id: str):
+                def delete_handler():
+                    if GoalBudgetModel.delete_budget(budget_id):
+                        refresh_budget_tab()
+
+                return delete_handler
+
             grid_items.append(
                 ft.Container(
                     _category_grid_card(
@@ -458,6 +550,7 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
                         b.spent_amount,
                         b.limit_amount,
                         image_src=b.image_path,
+                        on_delete=make_delete_budget(b.budget_id),
                     ),
                     col={"xs": 12, "sm": 6, "md": 4, "lg": 3},
                 )
@@ -541,6 +634,14 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
 
         grid_items = []
         for g in goals_list:
+
+            def make_delete_goal(goal_id: str):
+                def delete_handler():
+                    if GoalBudgetModel.delete_goal(goal_id):
+                        refresh_saving_tab()
+
+                return delete_handler
+
             grid_items.append(
                 ft.Container(
                     _category_grid_card(
@@ -549,6 +650,7 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
                         g.target_amount,
                         image_src=g.image_path,
                         color="#C8A165",
+                        on_delete=make_delete_goal(g.goal_id),
                     ),
                     col={"xs": 12, "sm": 6, "md": 4, "lg": 3},
                 )

@@ -146,3 +146,33 @@ class GoalBudgetModel:
             return False
         finally:
             conn.close()
+
+    @staticmethod
+    def delete_goal(goal_id: str) -> bool:
+        """Delete a saving goal by its ID"""
+        conn = db.get_connection()
+        try:
+            conn.execute("DELETE FROM saving_goals WHERE goal_id = ?", (goal_id,))
+            conn.commit()
+            return True
+        except sqlite3.Error as e:
+            print(f"Error deleting goal: {e}")
+            return False
+        finally:
+            conn.close()
+
+    @staticmethod
+    def delete_budget(budget_id: str) -> bool:
+        """Delete a category budget by its ID"""
+        conn = db.get_connection()
+        try:
+            conn.execute(
+                "DELETE FROM category_budgets WHERE budget_id = ?", (budget_id,)
+            )
+            conn.commit()
+            return True
+        except sqlite3.Error as e:
+            print(f"Error deleting budget: {e}")
+            return False
+        finally:
+            conn.close()
