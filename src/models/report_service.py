@@ -1,7 +1,18 @@
-from typing import Dict, Any, List
+from typing import Dict, Any, List, TypedDict
 
 from models.database import db
 from models.profile_model import ProfileModel
+
+
+class StatisticsInfo(TypedDict):
+    total_income: float
+    total_expense: float
+    net_balance: float
+
+
+class ChartData(TypedDict):
+    category: str
+    total: float
 
 
 class ReportService:
@@ -10,7 +21,7 @@ class ReportService:
 
     def get_total_income_expense(
         self, user_id: str, start_date: str, end_date: str
-    ) -> Dict[str, float]:
+    ) -> StatisticsInfo:
         conn = db.get_connection()
         cursor = conn.cursor()
         try:
@@ -44,7 +55,7 @@ class ReportService:
 
     def get_category_distribution(
         self, user_id: str, tx_type: str, start_date: str, end_date: str
-    ) -> List[Dict[str, Any]]:
+    ) -> List[ChartData]:
         conn = db.get_connection()
         cursor = conn.cursor()
         try:

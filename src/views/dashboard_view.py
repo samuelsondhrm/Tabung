@@ -1,4 +1,3 @@
-# src/views/dashboard_view.py
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -7,11 +6,10 @@ from typing import Any, Dict, List, Tuple
 
 import flet as ft
 
-from controllers.profile_controller import ProfileController
 from controllers.transaction_controller import TransactionController
 from controllers.alert_controller import AlertController
 from models.database import db
-from models.profile_model import ProfileModel
+from models.goal_budget_model import GoalBudgetModel
 from views import theme
 from views.add_transaction_dialog import open_add_transaction_dialog
 from views.main_layout import build_main_layout
@@ -273,9 +271,9 @@ def _build_line_chart(
 
 
 def _budget_overview_card(
-    page: ft.Page, summary: Summary, target: float
+    page: ft.Page, total_expense: float, total_budget: float
 ) -> ft.Container:
-    progress = 0 if target == 0 else min(max(summary.balance / target, 0), 1)
+    progress = 0 if total_budget == 0 else min(max(total_expense / total_budget, 0), 1)
 
     manage_text: ft.Text = ft.Text(
         "Manage",
@@ -294,7 +292,7 @@ def _budget_overview_card(
         page.update()
 
     def go_budget(_):
-        page.go("/reports?tab=budget")
+        page.go("/reports")
 
     manage_link = ft.GestureDetector(
         on_tap=go_budget,
@@ -321,11 +319,16 @@ def _budget_overview_card(
             ft.Column(
                 [
                     ft.Text(
-                        f"{theme.format_currency(summary.balance)} / {theme.format_currency(target)} ({progress * 100:.0f}%)",
+                        f"{theme.format_currency(total_expense)} / {theme.format_currency(total_budget)} ({progress * 100:.0f}%)",
                         color=theme.TEXT_DARK,
+                        size=12,
                     ),
                     ft.ProgressBar(
-                        value=progress, bgcolor="#DDCFC3", color=theme.MAROON
+                        value=progress,
+                        bgcolor="#DDCFC3",
+                        color=theme.PRIMARY_GREEN
+                        if progress < 0.8
+                        else ("orange" if progress < 1.0 else theme.EXPENSE_COLOR),
                     ),
                 ],
                 spacing=6,
@@ -335,7 +338,9 @@ def _budget_overview_card(
     )
 
 
-def _savings_goals_card(page: ft.Page) -> ft.Container:
+def _savings_goals_card(
+    page: ft.Page, total_target: float, total_current: float, goals_count: int
+) -> ft.Container:
     view_all_text: ft.Text = ft.Text(
         "View all",
         size=12,
@@ -353,7 +358,11 @@ def _savings_goals_card(page: ft.Page) -> ft.Container:
         page.update()
 
     def go_goals(_):
-        page.go("/reports?tab=saving_goals")
+        page.go("/reports")
+        # Wait briefly then switch to savings tab
+        import time
+
+        time.sleep(0.1)
 
     view_all_link = ft.GestureDetector(
         on_tap=go_goals,
@@ -363,6 +372,31 @@ def _savings_goals_card(page: ft.Page) -> ft.Container:
             padding=ft.padding.symmetric(horizontal=2, vertical=2),
             content=view_all_text,
         ),
+    )
+
+    progress = 0 if total_target == 0 else min(max(total_current / total_target, 0), 1)
+
+    content = (
+        ft.Column(
+            [
+                ft.Text(
+                    f"{goals_count} goal{'s' if goals_count != 1 else ''}",
+                    color="#6C5C4F",
+                    size=12,
+                ),
+                ft.Text(
+                    f"{theme.format_currency(total_current)} / {theme.format_currency(total_target)} ({progress * 100:.0f}%)",
+                    color=theme.TEXT_DARK,
+                    size=12,
+                ),
+                ft.ProgressBar(value=progress, bgcolor="#DDCFC3", color="#C8A165"),
+            ],
+            spacing=6,
+        )
+        if goals_count > 0
+        else ft.Text(
+            "No goals yet. Add one from Reports page.", color="#6C5C4F", size=12
+        )
     )
 
     return ft.Container(
@@ -379,7 +413,7 @@ def _savings_goals_card(page: ft.Page) -> ft.Container:
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
-            ft.Text("No goals yet. Add one from Reports page.", color="#6C5C4F"),
+            content,
             expand=False,
         ),
     )
@@ -522,18 +556,22 @@ def _build_recent_table(page: ft.Page, data: List[Dict[str, Any]]) -> ft.Contain
 
 def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
     tx_ctrl = TransactionController()
-    profile_ctrl = ProfileController()
     alert_ctrl = AlertController()
 
     summary = _load_summary_last_30d(user_id)
     prev_summary = _load_summary_prev_30d(user_id)
     daily_exp = _load_daily_expense_last_30d(user_id)
 
-    profile_result = profile_ctrl.get_profile_data(user_id)
-    target = 0.0
-    if profile_result.get("success"):
-        profile: ProfileModel = profile_result["data"]
-        target = profile.monthly_budget or 0
+    # Load budget data
+    category_budgets = GoalBudgetModel.get_budgets(user_id)
+    total_budget = sum(b.limit_amount for b in category_budgets)
+    total_expense = summary.expense
+
+    # Load savings goals data
+    saving_goals = GoalBudgetModel.get_goals(user_id)
+    total_target = sum(g.target_amount for g in saving_goals)
+    total_current = sum(g.current_amount for g in saving_goals)
+    goals_count = len(saving_goals)
 
     alert_ctrl.check_budget_status(user_id)
 
@@ -600,8 +638,10 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
                 expand=1,
                 content=ft.Column(
                     [
-                        _budget_overview_card(page, summary, target),
-                        _savings_goals_card(page),
+                        _budget_overview_card(page, total_expense, total_budget),
+                        _savings_goals_card(
+                            page, total_target, total_current, goals_count
+                        ),
                     ],
                     spacing=theme.GAP,
                 ),

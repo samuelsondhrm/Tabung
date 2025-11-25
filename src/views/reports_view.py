@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from typing import Optional
+from typing import Optional, Dict
 
 import flet as ft
 
-from controllers.report_controller import ReportController
+from controllers.report_controller import ReportController, ReportData
 from views import theme
 from views.main_layout import build_main_layout
 from views.add_transaction_dialog import open_add_transaction_dialog
@@ -321,12 +321,22 @@ def _section_container(title: str, content_control: ft.Control) -> ft.Container:
 
 
 def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
+    controller = ReportController()
+
+    # Store data in mutable container so it can be refreshed
+    data_container: Dict[str, Optional[ReportData]] = {"data": None}
+
+    def load_data():
+        response = controller.view_summary(user_id)
+        if response["success"]:
+            data_container["data"] = response["data"]
+        return response
+
     def reload_page():
         page.go("/reports")
         page.update()
 
-    controller = ReportController()
-    response = controller.view_summary(user_id)
+    response = load_data()
 
     if not response["success"]:
         return build_main_layout(
@@ -336,16 +346,22 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
             body=ft.Text(f"Error: {response['message']}", color=theme.EXPENSE_COLOR),
         )
 
-    data = response["data"]
-    stats = data.get("statistics", {})
-    budget_info = data.get("budget_info", {})
-    savings_info = data.get("savings_info", {})
-    expense_cats = data.get("charts", {}).get("expense_by_category", [])
+    data = data_container["data"]
+    if data is None:
+        return build_main_layout(
+            page,
+            user_id,
+            "/reports",
+            body=ft.Text("Error: Unable to load data", color=theme.EXPENSE_COLOR),
+        )
+
+    stats = data["statistics"]
+    expense_cats = data["charts"]["expense_by_category"]
 
     # --- TAB 1: STATISTICS ---
     def _build_statistics_tab():
-        income = stats.get("total_income", 0.0)
-        expense = stats.get("total_expense", 0.0)
+        income = stats["total_income"]
+        expense = stats["total_expense"]
 
         grid_items = []
         if expense_cats:
@@ -402,11 +418,20 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
             expand=True,
         )
 
-    # --- TAB 2: BUDGET ---
-    def _build_budget_tab():
-        monthly_budget = budget_info.get("monthly_budget", 0.0)
-        total_expense = budget_info.get("total_expense", 0.0)
-        category_budgets = budget_info.get("category_budgets", [])
+    # Create container for budgets that can be updated
+    budget_container = ft.Column([], scroll=ft.ScrollMode.AUTO, expand=True)
+
+    def refresh_budget_tab():
+        # Reload data from controller
+        load_data()
+        data = data_container["data"]
+        if data is None:
+            return
+        budget_info = data["budget_info"]
+
+        monthly_budget = budget_info["monthly_budget"]
+        total_expense = budget_info["total_expense"]
+        category_budgets = budget_info["category_budgets"]
 
         progress = 0.0
         if monthly_budget > 0:
@@ -443,7 +468,7 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
             ft.Container(
                 _category_grid_card("", 0, 0, is_placeholder=True),
                 on_click=lambda _: open_add_item_dialog(
-                    page, user_id, "budget", reload_page
+                    page, user_id, "budget", refresh_budget_tab
                 ),
                 col={"xs": 12, "sm": 6, "md": 4, "lg": 3},
             )
@@ -453,44 +478,56 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
             "Budgets Categories", ft.ResponsiveRow(controls=grid_items, run_spacing=20)
         )
 
-        return ft.Column(
-            [
-                ft.ResponsiveRow(
-                    [
-                        ft.Container(
-                            _statistics_card(
-                                "Monthly Expenses",
-                                theme.format_currency(total_expense),
-                                icon=ft.icons.MONEY_OFF,
-                            ),
-                            col={"md": 6},
+        # Update the container content
+        budget_container.controls = [
+            ft.ResponsiveRow(
+                [
+                    ft.Container(
+                        _statistics_card(
+                            "Monthly Expenses",
+                            theme.format_currency(total_expense),
+                            icon=ft.icons.MONEY_OFF,
                         ),
-                        ft.Container(
-                            _target_progress_card(
-                                "Total Budget",
-                                theme.format_currency(monthly_budget),
-                                sub_label=progress_label,
-                                progress_value=progress,
-                                progress_color=status_color,
-                                status_text=status_text,
-                            ),
-                            col={"md": 6},
+                        col={"md": 6},
+                    ),
+                    ft.Container(
+                        _target_progress_card(
+                            "Total Budget",
+                            theme.format_currency(monthly_budget),
+                            sub_label=progress_label,
+                            progress_value=progress,
+                            progress_color=status_color,
+                            status_text=status_text,
                         ),
-                    ],
-                    run_spacing=20,
-                ),
-                ft.Divider(height=15, color="transparent"),
-                budgets_section,
-            ],
-            scroll=ft.ScrollMode.AUTO,
-            expand=True,
-        )
+                        col={"md": 6},
+                    ),
+                ],
+                run_spacing=20,
+            ),
+            ft.Divider(height=15, color="transparent"),
+            budgets_section,
+        ]
+        page.update()
 
-    # --- TAB 3: SAVING GOALS ---
-    def _build_saving_tab():
-        total_target = savings_info.get("total_target", 0.0)
-        total_current = savings_info.get("current_savings", 0.0)
-        goals_list = savings_info.get("goals_list", [])
+    def _build_budget_tab():
+        # Initial load
+        refresh_budget_tab()
+        return budget_container
+
+    # Create container for saving goals that can be updated
+    saving_goals_container = ft.Column([], scroll=ft.ScrollMode.AUTO, expand=True)
+
+    def refresh_saving_tab():
+        # Reload data from controller
+        load_data()
+        data = data_container["data"]
+        if data is None:
+            return
+        savings_info = data["savings_info"]
+
+        total_target = savings_info["total_target"]
+        total_current = savings_info["current_savings"]
+        goals_list = savings_info["goals_list"]
 
         progress = 0.0
         if total_target > 0:
@@ -522,7 +559,7 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
             ft.Container(
                 _category_grid_card("", 0, 0, is_placeholder=True),
                 on_click=lambda _: open_add_item_dialog(
-                    page, user_id, "goal", reload_page
+                    page, user_id, "goal", refresh_saving_tab
                 ),
                 col={"xs": 12, "sm": 6, "md": 4, "lg": 3},
             )
@@ -532,38 +569,41 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
             "Saving Goals", ft.ResponsiveRow(controls=grid_items, run_spacing=20)
         )
 
-        return ft.Column(
-            [
-                ft.ResponsiveRow(
-                    [
-                        ft.Container(
-                            _statistics_card(
-                                "Monthly Saving Budget",
-                                theme.format_currency(max(0, total_current)),
-                                icon=ft.icons.SAVINGS,
-                            ),
-                            col={"md": 6},
+        # Update the container content
+        saving_goals_container.controls = [
+            ft.ResponsiveRow(
+                [
+                    ft.Container(
+                        _statistics_card(
+                            "Monthly Saving Budget",
+                            theme.format_currency(max(0, total_current)),
+                            icon=ft.icons.SAVINGS,
                         ),
-                        ft.Container(
-                            _target_progress_card(
-                                "Total Saving Goals",
-                                theme.format_currency(total_target),
-                                sub_label=progress_label,
-                                progress_value=progress,
-                                progress_color="#C8A165",
-                                status_text=status_text,
-                            ),
-                            col={"md": 6},
+                        col={"md": 6},
+                    ),
+                    ft.Container(
+                        _target_progress_card(
+                            "Total Saving Goals",
+                            theme.format_currency(total_target),
+                            sub_label=progress_label,
+                            progress_value=progress,
+                            progress_color="#C8A165",
+                            status_text=status_text,
                         ),
-                    ],
-                    run_spacing=20,
-                ),
-                ft.Divider(height=15, color="transparent"),
-                goals_section,
-            ],
-            scroll=ft.ScrollMode.AUTO,
-            expand=True,
-        )
+                        col={"md": 6},
+                    ),
+                ],
+                run_spacing=20,
+            ),
+            ft.Divider(height=15, color="transparent"),
+            goals_section,
+        ]
+        page.update()
+
+    def _build_saving_tab():
+        # Initial load
+        refresh_saving_tab()
+        return saving_goals_container
 
     # --- MAIN LAYOUT ---
     header = ft.Row(

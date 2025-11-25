@@ -1,8 +1,37 @@
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, TypedDict, List
 from datetime import datetime
 
-from models.report_service import ReportService
-from models.goal_budget_model import GoalBudgetModel
+from models.report_service import ReportService, StatisticsInfo, ChartData
+from models.goal_budget_model import GoalBudgetModel, CategoryBudget, SavingGoal
+
+
+class PeriodInfo(TypedDict):
+    start: str
+    end: str
+
+
+class ChartsInfo(TypedDict):
+    expense_by_category: List[ChartData]
+
+
+class BudgetInfo(TypedDict):
+    monthly_budget: float
+    total_expense: float
+    category_budgets: List[CategoryBudget]
+
+
+class SavingsInfo(TypedDict):
+    total_target: float
+    current_savings: float
+    goals_list: List[SavingGoal]
+
+
+class ReportData(TypedDict):
+    period: PeriodInfo
+    statistics: StatisticsInfo
+    charts: ChartsInfo
+    budget_info: BudgetInfo
+    savings_info: SavingsInfo
 
 
 class ReportController:
@@ -49,7 +78,7 @@ class ReportController:
             total_saving_target = sum(g.target_amount for g in saving_goals)
             current_total_savings = stats["net_balance"]
 
-            report_data = {
+            report_data: ReportData = {
                 "period": {"start": start_date, "end": end_date},
                 "statistics": stats,
                 "charts": {
