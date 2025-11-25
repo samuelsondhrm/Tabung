@@ -11,10 +11,15 @@ from models.profile_model import FinancialAccountType
 from utils.password_hasher import PasswordHasher
 from controllers.profile_controller import ProfileController
 from utils.parse import parse_datetime
+from utils.email_service import email_service
 
 
 def send_otp_email(email: str, code: str, purpose: str):
-    print(f"[EMAIL SERVICE] Sending OTP ({purpose}) to {email}: {code}")
+    """Send OTP email using the email service"""
+    success = email_service.send_otp_email(email, code, purpose)
+    if not success:
+        print(f"[EMAIL SERVICE] Failed to send OTP ({purpose}) to {email}")
+    return success
 
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
