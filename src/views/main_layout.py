@@ -138,7 +138,7 @@ def build_main_layout(
             page.client_storage.remove("remember_session_id")
             page.go("/")
             return
-        if target in ("/profile", "/support"):
+        if target == "/support":
             page.snack_bar = ft.SnackBar(
                 ft.Text("This page is still under development.", color=theme.CREAM),
                 bgcolor=theme.MAROON,

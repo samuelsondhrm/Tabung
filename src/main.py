@@ -17,6 +17,7 @@ from views import theme
 from views.dashboard_view import build_dashboard_view
 from views.login_view import build_login_view
 from views.otp_verification_view import build_otp_view
+from views.profile_view import build_profile_view
 from views.registration_view import build_registration_view
 from views.reports_view import build_reports_view
 from views.transactions_view import build_transactions_view
@@ -162,6 +163,8 @@ def run_app(page: ft.Page):
             return build_transactions_view(page, user_id)
         if route == "/reports":
             return build_reports_view(page, user_id)
+        if route == "/profile":
+            return build_profile_view(page, user_id)
 
         page.go("/")
         return build_login_view(page)

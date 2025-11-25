@@ -28,7 +28,7 @@ def format_currency(value: float | int) -> str:
 
 def card_container(*controls: ft.Control, expand: bool | int = False) -> ft.Container:
     return ft.Container(
-        content=ft.Column(list(controls), spacing=8),
+        content=ft.Column(list(controls), spacing=10),
         bgcolor=CARD_BG,
         border_radius=RADIUS,
         padding=20,
