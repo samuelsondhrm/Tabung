@@ -18,35 +18,26 @@ class EmailService:
     def send_otp_email(
         self, recipient_email: str, otp_code: str, purpose: str = "VERIFY"
     ) -> bool:
-        """
-        recipient_email: Email address to send OTP to
-        otp_code: The OTP code to send
-        purpose: Purpose of OTP (VERIFY, RESET, etc.)
-        """
         if not self.sender_email or not self.sender_password:
             print("Email credentials not configured. Check your .env file.")
             return False
 
         try:
-            # Create message
             msg = MIMEMultipart("alternative")
             msg["Subject"] = self._get_subject(purpose)
             msg["From"] = f"{self.sender_name} <{self.sender_email}>"
             msg["To"] = recipient_email
 
-            # Create HTML content
             html_content = self._create_html_template(otp_code, purpose)
             text_content = self._create_text_template(otp_code, purpose)
 
-            # Attach both plain text and HTML versions
             part1 = MIMEText(text_content, "plain")
             part2 = MIMEText(html_content, "html")
             msg.attach(part1)
             msg.attach(part2)
 
-            # Send email
             with smtplib.SMTP(self.smtp_server, self.smtp_port) as server:
-                server.starttls()  # Secure the connection
+                server.starttls()
                 server.login(self.sender_email, self.sender_password)
                 server.send_message(msg)
 
@@ -63,8 +54,99 @@ class EmailService:
             print(f"Failed to send email: {e}")
             return False
 
+    def send_support_email(
+        self,
+        from_email: str,
+        category: str,
+        subject: str,
+        message: str,
+    ) -> bool:
+        if not self.sender_email or not self.sender_password:
+            print("Email credentials not configured. Check your .env file.")
+            return False
+
+        try:
+            msg = MIMEMultipart("alternative")
+            msg["Subject"] = f"[Support] {subject}"
+            msg["From"] = f"{self.sender_name} <{self.sender_email}>"
+            msg["To"] = self.sender_email  # kirim ke admin/support
+
+            text_content = (
+                "New support request from Tabung user.\n\n"
+                f"From: {from_email or '-'}\n"
+                f"Category: {category}\n"
+                f"Subject: {subject}\n\n"
+                f"Message:\n{message}\n"
+            )
+
+            html_content = f"""
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body {{
+      font-family: Arial, sans-serif;
+      line-height: 1.5;
+      color: #333;
+    }}
+    .container {{
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f9f9f9;
+      border-radius: 8px;
+    }}
+    .header {{
+      margin-bottom: 16px;
+      border-bottom: 1px solid #ddd;
+      padding-bottom: 8px;
+    }}
+    .label {{
+      font-weight: bold;
+    }}
+    pre {{
+      white-space: pre-wrap;
+      font-family: inherit;
+      background: #fff;
+      padding: 12px;
+      border-radius: 6px;
+      border: 1px solid #ddd;
+    }}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h2>New Support Request</h2>
+    </div>
+    <p><span class="label">From:</span> {from_email or '-'}</p>
+    <p><span class="label">Category:</span> {category}</p>
+    <p><span class="label">Subject:</span> {subject}</p>
+    <p class="label">Message:</p>
+    <pre>{message}</pre>
+  </div>
+</body>
+</html>
+"""
+
+            part1 = MIMEText(text_content, "plain")
+            part2 = MIMEText(html_content, "html")
+            msg.attach(part1)
+            msg.attach(part2)
+
+            with smtplib.SMTP(self.smtp_server, self.smtp_port) as server:
+                server.starttls()
+                server.login(self.sender_email, self.sender_password)
+                server.send_message(msg)
+
+            print("Support email sent to admin.")
+            return True
+
+        except Exception as e:
+            print(f"Failed to send support email: {e}")
+            return False
+
     def _get_subject(self, purpose: str) -> str:
-        """Get email subject based on purpose"""
         subjects = {
             "VERIFY": "Verify Your Tabung Account",
             "RESET": "Reset Your Tabung Password",
@@ -73,7 +155,6 @@ class EmailService:
         return subjects.get(purpose, "Your Tabung Verification Code")
 
     def _create_text_template(self, otp_code: str, purpose: str) -> str:
-        """Create plain text version of email"""
         messages = {
             "VERIFY": f"""
 Hello,
@@ -119,7 +200,6 @@ Tabung Finance Team
         )
 
     def _create_html_template(self, otp_code: str, purpose: str) -> str:
-        """Create HTML version of email"""
         title = "Verify Your Account" if purpose == "VERIFY" else "Password Reset"
         message = (
             "Thank you for registering with Tabung!"
@@ -216,5 +296,4 @@ Tabung Finance Team
         """
 
 
-# Singleton instance
 email_service = EmailService()

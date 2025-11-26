@@ -1,18 +1,6 @@
 from __future__ import annotations
-import argparse
-from datetime import datetime
 import flet as ft
 
-from controllers.profile_controller import ProfileController
-from controllers.report_controller import ReportController
-from controllers.transaction_controller import TransactionController
-from controllers.user_controller import UserController
-from models.database import db
-from models.profile_model import FinancialAccountType
-from models.transaction_model import TransactionCategory
-from models.goal_budget_model import (
-    GoalBudgetModel,
-)  # Import ini penting untuk testing setup
 from views import theme
 from views.dashboard_view import build_dashboard_view
 from views.login_view import build_login_view
@@ -24,118 +12,20 @@ from views.transactions_view import build_transactions_view
 from views.terms_privacy_view import build_terms_privacy_view
 from views.forgot_password_view import build_forgot_password_view
 from views.reset_password_view import build_reset_password_view
-
-
-def run_test():
-    print("=== MULAI TESTING BACKEND TABUNG ===\n")
-    controller = UserController()
-    test_email = "test_final@example.com"
-    test_password = "password123"
-    test_name = "Tester Final"
-
-    # 1. Reset DB
-    conn = db.get_connection()
-    conn.execute("DELETE FROM users WHERE email = ?", (test_email,))
-    conn.commit()
-    conn.close()
-
-    # 2. Register
-    print(f"[TEST 1] Registrasi user: {test_email}")
-    result_reg = controller.register_user(
-        {"email": test_email, "password": test_password, "name": test_name}
-    )
-
-    if result_reg["success"]:
-        user_obj = result_reg["data"]
-        current_user_id = user_obj.user_id
-        # Bypass verify
-        conn = db.get_connection()
-        conn.execute(
-            "UPDATE users SET is_verified=1 WHERE user_id=?", (current_user_id,)
-        )
-        conn.commit()
-        conn.close()
-        print("Registrasi Sukses & Verified.")
-    else:
-        print(f"Gagal: {result_reg['message']}")
-        return
-
-    print("-" * 30)
-    print("[TEST 2] Setup Profil & Akun")
-    profile_ctrl = ProfileController()
-
-    # Add Financial Account
-    acc_data = {
-        "name": "Bank Jago",
-        "type": FinancialAccountType.BANK_TRANSFER,
-        "balance": 50000000,
-        "account_number": "123",
-    }
-    profile_ctrl.add_financial_account(current_user_id, acc_data)
-
-    # SETUP DATA UNTUK REPORTS (Multi-Budget & Goals)
-    print("[TEST 3] Menambahkan Category Budget & Saving Goals")
-    # Tambah Budget Kategori
-    GoalBudgetModel.set_category_budget(current_user_id, "Food", 2000000)
-    GoalBudgetModel.set_category_budget(current_user_id, "Transport", 500000)
-
-    # Tambah Saving Goal
-    GoalBudgetModel.add_goal(current_user_id, "iPhone 15", 15000000)
-
-    print("Budget 'Food' & Goal 'iPhone 15' berhasil ditambahkan.")
-
-    print("-" * 30)
-    print("[TEST 4] Transaksi")
-    tx_ctrl = TransactionController()
-    user_accounts = tx_ctrl.get_user_accounts(current_user_id)
-    acc_id = user_accounts[0]["account_id"]
-
-    # Transaksi Expense (Makan)
-    tx_ctrl.add_transaction(
-        current_user_id,
-        "Expense",
-        "50000",
-        TransactionCategory.FOOD,
-        acc_id,
-        datetime.now().strftime("%Y-%m-%d"),
-        "12:00",
-        "Nasi Padang",
-    )
-
-    # Transaksi Saving (Ke Goal iPhone)
-    goals = GoalBudgetModel.get_goals(current_user_id)
-    if goals:
-        iphone_goal_id = goals[0].goal_id
-        print(f"   > Menabung ke Goal: {goals[0].name}")
-        tx_ctrl.add_transaction(
-            current_user_id,
-            "Expense",
-            "500000",
-            TransactionCategory.SAVINGS,
-            acc_id,
-            datetime.now().strftime("%Y-%m-%d"),
-            "12:00",
-            "Tabungan Bulan Ini",
-            goal_id=iphone_goal_id,
-        )
-
-    # Cek Report
-    report_ctrl = ReportController()
-    res = report_ctrl.view_summary(current_user_id)
-    if res["success"]:
-        print("Report berhasil digenerate.")
-        print(f"Total Expense: {res['data']['statistics']['total_expense']}")
-
-    print("-" * 30)
-    print("Testing Selesai. Jalankan UI: python src/main.py --ui")
+from views.support_view import build_support_view
 
 
 def run_app(page: ft.Page):
-    # ... (Theme & Font Setup) ...
-    page.title = "Tabung • Demo"
+    # --- SETUP WINDOW & THEME ---
+    page.title = "Tabung: Tracker Budget & Keuangan"
     page.theme_mode = ft.ThemeMode.LIGHT
     page.bgcolor = theme.CREAM
     page.scroll = ft.ScrollMode.AUTO
+
+    # --- LOGO SETUP ---
+    # Ganti "img/logo-brown.png" dengan path file icon .png/.ico Anda
+    page.window.icon = "img/logo-brown.png"
+
     page.update()
 
     def check_auto_login():
@@ -156,6 +46,8 @@ def run_app(page: ft.Page):
 
     def _build_view_for(route: str) -> ft.View:
         user_id = page.session.get("user_id")
+
+        # Public Routes
         if route in ("/", "/login"):
             return build_login_view(page)
         if route == "/register":
@@ -169,6 +61,7 @@ def run_app(page: ft.Page):
         if route == "/reset":
             return build_reset_password_view(page)
 
+        # Protected Routes
         if not user_id:
             page.go("/")
             return build_login_view(page)
@@ -181,7 +74,10 @@ def run_app(page: ft.Page):
             return build_reports_view(page, user_id)
         if route == "/profile":
             return build_profile_view(page, user_id)
+        if route == "/support":
+            return build_support_view(page, user_id)
 
+        # Default fallback
         page.go("/")
         return build_login_view(page)
 
@@ -200,11 +96,4 @@ def run_app(page: ft.Page):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--ui", action="store_true", help="Run GUI mode")
-    args = parser.parse_args()
-
-    if args.ui:
-        ft.app(target=run_app)
-    else:
-        run_test()
+    ft.app(target=run_app)

@@ -75,7 +75,16 @@ By using Tabung, you acknowledge that you have read and agreed to these Terms & 
 
 def build_terms_privacy_view(page: ft.Page) -> ft.View:
     def close(_):
-        page.go("/register")
+        # Cek apakah ada rute fallback khusus di session (misal dari /support)
+        fallback_route = page.session.get("terms_back_route")
+
+        if fallback_route:
+            # Hapus dari session agar tidak persisten
+            page.session.remove("terms_back_route")
+            page.go(fallback_route)
+        else:
+            # Default behavior (untuk akses dari halaman Register)
+            page.go("/register")
 
     close_btn = ft.IconButton(
         icon=ft.icons.CLOSE_ROUNDED,
