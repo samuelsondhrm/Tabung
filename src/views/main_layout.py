@@ -138,14 +138,6 @@ def build_main_layout(
             page.client_storage.remove("remember_session_id")
             page.go("/")
             return
-        if target == "/support":
-            page.snack_bar = ft.SnackBar(
-                ft.Text("This page is still under development.", color=theme.CREAM),
-                bgcolor=theme.MAROON,
-            )
-            page.snack_bar.open = True
-            page.update()
-            return
         if target.startswith("/") and target != active_route:
             if not user_id and target not in ("/", "/register"):
                 page.go("/")
