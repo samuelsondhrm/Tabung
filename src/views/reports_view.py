@@ -12,36 +12,11 @@ from views.add_transaction_dialog import open_add_transaction_dialog
 from views.add_item_dialog import open_add_item_dialog
 
 
-def _period_selector(selected: str = "30d") -> ft.Row:
-    """Filter waktu di pojok kanan atas (Visual Only)"""
-    chips = []
-    for label in ["Today", "7d", "30d", "Custom"]:
-        active = label == selected
-        chips.append(
-            ft.Container(
-                content=ft.Text(
-                    label,
-                    weight=ft.FontWeight.BOLD if active else ft.FontWeight.NORMAL,
-                    color="white" if active else theme.TEXT_DARK,
-                    size=12,
-                ),
-                bgcolor=theme.PRIMARY_GREEN if active else "#E0D5C2",
-                border_radius=30,
-                padding=ft.padding.symmetric(6, 16),
-                ink=True,
-            )
-        )
-    return ft.Row(chips, spacing=8)
-
-
 def _statistics_card(
     title: str,
     main_value: str,
     icon: str = ft.icons.PIE_CHART,
 ) -> ft.Container:
-    """
-    Kartu Kiri: Statistik dengan layout ikon yang rapi.
-    """
     return ft.Container(
         bgcolor=theme.CARD_BG,
         border_radius=theme.RADIUS,
@@ -60,7 +35,6 @@ def _statistics_card(
                 ft.Container(expand=True),  # Spacer
                 ft.Row(
                     [
-                        # Ikon di kiri
                         ft.Row(
                             [
                                 ft.Container(
@@ -91,19 +65,8 @@ def _statistics_card(
                             ],
                             spacing=12,
                         ),
-                        # Tombol View More
-                        ft.OutlinedButton(
-                            "View more",
-                            style=ft.ButtonStyle(
-                                color=theme.TEXT_DARK,
-                                side=ft.BorderSide(1, theme.TEXT_DARK),
-                                shape=ft.RoundedRectangleBorder(radius=8),
-                                padding=ft.padding.symmetric(0, 15),
-                            ),
-                            height=36,
-                        ),
                     ],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    alignment=ft.MainAxisAlignment.START,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
             ],
@@ -120,9 +83,6 @@ def _target_progress_card(
     progress_color: str,
     status_text: str,
 ) -> ft.Container:
-    """
-    Kartu Kanan: Budget/Savings dengan Progress Bar Pendek & Tombol di Kanan.
-    """
     viz_progress = max(0.0, min(progress_value, 1.0))
 
     return ft.Container(
@@ -140,21 +100,17 @@ def _target_progress_card(
                     weight=ft.FontWeight.BOLD,
                     color=theme.TEXT_DARK,
                 ),
-                ft.Container(expand=True),  # Spacer
-                # Label Info
+                ft.Container(expand=True),
                 ft.Text(
                     sub_label,
                     size=11,
                     color=theme.TEXT_DARK,
                     weight=ft.FontWeight.W_500,
                 ),
-                # Baris Bawah: Progress Bar (Kiri) & Tombol (Kanan)
                 ft.Row(
                     [
-                        # Kolom Kiri: Progress Bar & Status Badge
                         ft.Column(
                             [
-                                # Progress Bar dibatasi lebarnya
                                 ft.Container(
                                     content=ft.ProgressBar(
                                         value=viz_progress,
@@ -163,7 +119,7 @@ def _target_progress_card(
                                         height=8,
                                         border_radius=4,
                                     ),
-                                    width=220,  # Lebar statis agar pendek
+                                    width=220,
                                 ),
                                 ft.Container(
                                     content=ft.Text(
@@ -181,17 +137,6 @@ def _target_progress_card(
                             ],
                             spacing=8,
                             alignment=ft.MainAxisAlignment.END,
-                        ),
-                        # Kolom Kanan: Tombol View More
-                        ft.OutlinedButton(
-                            "View more",
-                            style=ft.ButtonStyle(
-                                color=theme.TEXT_DARK,
-                                side=ft.BorderSide(1, theme.TEXT_DARK),
-                                shape=ft.RoundedRectangleBorder(radius=8),
-                                padding=ft.padding.symmetric(0, 15),
-                            ),
-                            height=36,
                         ),
                     ],
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -241,7 +186,6 @@ def _category_grid_card(
         width=float("inf"),
     )
 
-    # Delete button (only if on_delete callback provided)
     delete_btn = None
     if on_delete:
         delete_btn = ft.Container(
@@ -277,14 +221,13 @@ def _category_grid_card(
             [
                 ft.Column(
                     [
-                        # Container Gambar
                         ft.Container(
                             height=80,
                             bgcolor="#EAE0D5",
                             border_radius=theme.RADIUS,
                             alignment=ft.alignment.center,
                             clip_behavior=ft.ClipBehavior.HARD_EDGE,
-                            content=icon_content,  # Konten gambar
+                            content=icon_content,
                             expand=True,
                         ),
                         ft.Container(height=2),
@@ -332,7 +275,6 @@ def _category_grid_card(
             else [
                 ft.Column(
                     [
-                        # Container Gambar
                         ft.Container(
                             height=80,
                             bgcolor="#EAE0D5",
@@ -406,8 +348,6 @@ def _section_container(title: str, content_control: ft.Control) -> ft.Container:
 
 def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
     controller = ReportController()
-
-    # Store data in mutable container so it can be refreshed
     data_container: Dict[str, Optional[ReportData]] = {"data": None}
 
     def load_data():
@@ -421,7 +361,6 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
         page.update()
 
     response = load_data()
-
     if not response["success"]:
         return build_main_layout(
             page,
@@ -442,7 +381,6 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
     stats = data["statistics"]
     expense_cats = data["charts"]["expense_by_category"]
 
-    # --- TAB 1: STATISTICS ---
     def _build_statistics_tab():
         income = stats["total_income"]
         expense = stats["total_expense"]
@@ -502,11 +440,9 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
             expand=True,
         )
 
-    # Create container for budgets that can be updated
     budget_container = ft.Column([], scroll=ft.ScrollMode.AUTO, expand=True)
 
     def refresh_budget_tab():
-        # Reload data from controller
         load_data()
         data = data_container["data"]
         if data is None:
@@ -556,7 +492,6 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
                 )
             )
 
-        # Placeholder Add Budget
         grid_items.append(
             ft.Container(
                 _category_grid_card("", 0, 0, is_placeholder=True),
@@ -571,7 +506,6 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
             "Budgets Categories", ft.ResponsiveRow(controls=grid_items, run_spacing=20)
         )
 
-        # Update the container content
         budget_container.controls = [
             ft.ResponsiveRow(
                 [
@@ -603,15 +537,12 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
         page.update()
 
     def _build_budget_tab():
-        # Initial load
         refresh_budget_tab()
         return budget_container
 
-    # Create container for saving goals that can be updated
     saving_goals_container = ft.Column([], scroll=ft.ScrollMode.AUTO, expand=True)
 
     def refresh_saving_tab():
-        # Reload data from controller
         load_data()
         data = data_container["data"]
         if data is None:
@@ -656,7 +587,6 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
                 )
             )
 
-        # Placeholder Add Goal
         grid_items.append(
             ft.Container(
                 _category_grid_card("", 0, 0, is_placeholder=True),
@@ -671,7 +601,6 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
             "Saving Goals", ft.ResponsiveRow(controls=grid_items, run_spacing=20)
         )
 
-        # Update the container content
         saving_goals_container.controls = [
             ft.ResponsiveRow(
                 [
@@ -703,11 +632,9 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
         page.update()
 
     def _build_saving_tab():
-        # Initial load
         refresh_saving_tab()
         return saving_goals_container
 
-    # --- MAIN LAYOUT ---
     header = ft.Row(
         [
             ft.Column(
@@ -722,13 +649,22 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
                 ],
                 spacing=2,
             ),
-            _period_selector("Today"),
         ],
-        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        alignment=ft.MainAxisAlignment.START,
     )
 
+    selected_idx = 0
+    if page.session.contains_key("report_tab_index"):
+        try:
+            val = page.session.get("report_tab_index")
+            if val is not None:
+                selected_idx = int(val)
+            page.session.remove("report_tab_index")
+        except Exception:
+            pass
+
     tabs = ft.Tabs(
-        selected_index=1,
+        selected_index=selected_idx,
         animation_duration=300,
         indicator_color=theme.PRIMARY_GREEN,
         label_color=theme.PRIMARY_GREEN,
@@ -740,16 +676,6 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
         ],
         expand=True,
     )
-
-    # Logic FAB agar cerdas
-    def on_fab_click(e):
-        idx = tabs.selected_index
-        if idx == 1:  # Budget
-            open_add_item_dialog(page, user_id, "budget", reload_page)
-        elif idx == 2:  # Saving
-            open_add_item_dialog(page, user_id, "goal", reload_page)
-        else:  # Statistic
-            open_add_transaction_dialog(page, user_id, reload_page)
 
     fab = ft.FloatingActionButton(
         content=ft.Icon(ft.icons.ADD, color=theme.LIGHT_CREAM),

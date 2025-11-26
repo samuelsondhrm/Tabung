@@ -119,7 +119,7 @@ class EmailService:
     <div class="header">
       <h2>New Support Request</h2>
     </div>
-    <p><span class="label">From:</span> {from_email or '-'}</p>
+    <p><span class="label">From:</span> {from_email or "-"}</p>
     <p><span class="label">Category:</span> {category}</p>
     <p><span class="label">Subject:</span> {subject}</p>
     <p class="label">Message:</p>

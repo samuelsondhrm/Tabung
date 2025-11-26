@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Tuple
+from dateutil.relativedelta import relativedelta
 
 import flet as ft
 
@@ -28,7 +29,12 @@ class Summary:
         return self.income - self.expense
 
 
-def _load_summary_last_30d(user_id: str) -> Summary:
+def _get_month_str(dt: date) -> str:
+    return dt.strftime("%Y-%m")
+
+
+def _load_summary_by_month(user_id: str, month_str: str) -> Summary:
+    """Mengambil summary berdasarkan string bulan 'YYYY-MM'"""
     conn = db.get_connection()
     cursor = conn.cursor()
     try:
@@ -37,10 +43,10 @@ def _load_summary_last_30d(user_id: str) -> Summary:
             SELECT type, SUM(amount) 
             FROM transactions
             WHERE user_id = ?
-              AND date >= date('now', '-30 day')
+              AND strftime('%Y-%m', date) = ?
             GROUP BY type
             """,
-            (user_id,),
+            (user_id, month_str),
         )
         summary = Summary()
         for tx_type, total in cursor.fetchall():
@@ -53,32 +59,8 @@ def _load_summary_last_30d(user_id: str) -> Summary:
         conn.close()
 
 
-def _load_summary_prev_30d(user_id: str) -> Summary:
-    conn = db.get_connection()
-    cursor = conn.cursor()
-    try:
-        cursor.execute(
-            """
-            SELECT type, SUM(amount)
-            FROM transactions
-            WHERE user_id = ?
-              AND date BETWEEN date('now', '-60 day') AND date('now', '-31 day')
-            GROUP BY type
-            """,
-            (user_id,),
-        )
-        summary = Summary()
-        for tx_type, total in cursor.fetchall():
-            if tx_type == "Income":
-                summary.income = float(total or 0)
-            else:
-                summary.expense = float(total or 0)
-        return summary
-    finally:
-        conn.close()
-
-
-def _load_daily_expense_last_30d(user_id: str) -> List[Tuple[date, float]]:
+def _load_daily_expense_current_month(user_id: str) -> List[Tuple[date, float]]:
+    current_month = datetime.now().strftime("%Y-%m")
     conn = db.get_connection()
     cursor = conn.cursor()
     try:
@@ -88,23 +70,29 @@ def _load_daily_expense_last_30d(user_id: str) -> List[Tuple[date, float]]:
             FROM transactions
             WHERE user_id = ?
               AND type = 'Expense'
-              AND date >= date('now', '-30 day')
+              AND strftime('%Y-%m', date) = ?
             GROUP BY date
             ORDER BY date ASC
             """,
-            (user_id,),
+            (user_id, current_month),
         )
         rows = cursor.fetchall()
         by_date = {
             datetime.strptime(d, "%Y-%m-%d").date(): float(t or 0) for d, t in rows
         }
 
+        # Generate dates for current month until today
         today = date.today()
-        start = today - timedelta(days=29)
+        start_of_month = today.replace(day=1)
+
         result: List[Tuple[date, float]] = []
-        for i in range(30):
-            day = start + timedelta(days=i)
-            result.append((day, by_date.get(day, 0.0)))
+        # Loop dari tanggal 1 sampai hari ini (atau akhir bulan jika ingin full chart)
+        # Kita tampilkan sampai hari ini saja untuk visualisasi progress
+        curr = start_of_month
+        while curr <= today:
+            result.append((curr, by_date.get(curr, 0.0)))
+            curr += timedelta(days=1)
+
         return result
     finally:
         conn.close()
@@ -120,9 +108,10 @@ def _monthly_card(
     description: str,
 ) -> ft.Container:
     sign = "+" if delta_pct >= 0 else "-"
-    pct_text = f"{sign}{abs(delta_pct) * 100:.0f}%"
+    pct_text = f"{sign}{abs(delta_pct) * 100:.1f}%"
     arrow_icon = ft.icons.ARROW_UPWARD if delta_pct >= 0 else ft.icons.ARROW_DOWNWARD
-    badge_bg = theme.MAROON
+
+    badge_bg = theme.INCOME_COLOR if delta_pct >= 0 else theme.EXPENSE_COLOR
 
     delta_badge = ft.Container(
         content=ft.Row(
@@ -169,10 +158,13 @@ def _monthly_card(
         expand=True,
     )
 
+    def go_transactions(_):
+        page.go("/transactions")
+
     view_more_btn = ft.OutlinedButton(
         "View more",
         height=40,
-        on_click=lambda _: page.go("/reports"),
+        on_click=go_transactions,
         style=ft.ButtonStyle(
             shape=ft.RoundedRectangleBorder(radius=theme.RADIUS),
             side=ft.BorderSide(color=theme.MAROON, width=1.2),
@@ -210,12 +202,26 @@ def _build_line_chart(
     daily_expenses: List[Tuple[date, float]],
     height: int = REPORTS_CARD_HEIGHT,
 ) -> ft.Container:
-    spots = [
-        ft.LineChartDataPoint(
-            x=i, y=amt, tooltip=f"{d.strftime('%d %b')} | {theme.format_currency(amt)}"
-        )
-        for i, (d, amt) in enumerate(daily_expenses)
-    ]
+    if not daily_expenses:
+        spots = []
+        labels = []
+    else:
+        spots = [
+            ft.LineChartDataPoint(
+                x=i,
+                y=amt,
+                tooltip=f"{d.strftime('%d %b')} | {theme.format_currency(amt)}",
+            )
+            for i, (d, amt) in enumerate(daily_expenses)
+        ]
+        labels = [
+            ft.ChartAxisLabel(
+                value=i,
+                label=ft.Text(d.strftime("%d"), size=9, color="#6C5C4F"),
+            )
+            for i, (d, _) in enumerate(daily_expenses)
+            if i % 5 == 0
+        ]
 
     chart = ft.LineChart(
         data_series=[
@@ -232,16 +238,9 @@ def _build_line_chart(
             title=ft.Text("Expense (Rp)", size=10, color="#6C5C4F"),
         ),
         bottom_axis=ft.ChartAxis(
-            labels=[
-                ft.ChartAxisLabel(
-                    value=i,
-                    label=ft.Text(d.strftime("%d"), size=9, color="#6C5C4F"),
-                )
-                for i, (d, _) in enumerate(daily_expenses)
-                if i % 5 == 0 and i != 0
-            ],
+            labels=labels,
             labels_size=20,
-            title=ft.Text("Last 30 days", size=10, color="#6C5C4F"),
+            title=ft.Text("This Month", size=10, color="#6C5C4F"),
         ),
         expand=True,
     )
@@ -292,6 +291,7 @@ def _budget_overview_card(
         page.update()
 
     def go_budget(_):
+        page.session.set("report_tab_index", 1)
         page.go("/reports")
 
     manage_link = ft.GestureDetector(
@@ -358,11 +358,8 @@ def _savings_goals_card(
         page.update()
 
     def go_goals(_):
+        page.session.set("report_tab_index", 2)
         page.go("/reports")
-        # Wait briefly then switch to savings tab
-        import time
-
-        time.sleep(0.1)
 
     view_all_link = ft.GestureDetector(
         on_tap=go_goals,
@@ -558,16 +555,20 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
     tx_ctrl = TransactionController()
     alert_ctrl = AlertController()
 
-    summary = _load_summary_last_30d(user_id)
-    prev_summary = _load_summary_prev_30d(user_id)
-    daily_exp = _load_daily_expense_last_30d(user_id)
+    today = datetime.now()
+    last_month_date = today - relativedelta(months=1)
 
-    # Load budget data
+    current_month_str = today.strftime("%Y-%m")
+    last_month_str = last_month_date.strftime("%Y-%m")
+
+    curr_summary = _load_summary_by_month(user_id, current_month_str)
+    prev_summary = _load_summary_by_month(user_id, last_month_str)
+    daily_exp = _load_daily_expense_current_month(user_id)
+
     category_budgets = GoalBudgetModel.get_budgets(user_id)
     total_budget = sum(b.limit_amount for b in category_budgets)
-    total_expense = summary.expense
+    total_expense = curr_summary.expense
 
-    # Load savings goals data
     saving_goals = GoalBudgetModel.get_goals(user_id)
     total_target = sum(g.target_amount for g in saving_goals)
     total_current = sum(g.current_amount for g in saving_goals)
@@ -586,20 +587,20 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
                 color=theme.PRIMARY_GREEN,
             ),
             ft.Text(
-                "Tracker Expenses overview (last 30 days)",
+                "Tracker Expenses overview (Current Month)",
                 color=theme.DARK_GREEN,
             ),
         ],
         spacing=2,
     )
 
-    def safe_delta(curr: float, prev: float) -> float:
+    def calculate_growth(curr: float, prev: float) -> float:
         if prev == 0:
-            return 0.0 if curr == 0 else 1.0
+            return 1.0 if curr > 0 else 0.0
         return (curr - prev) / prev
 
-    expense_delta = safe_delta(summary.expense, prev_summary.expense)
-    income_delta = safe_delta(summary.income, prev_summary.income)
+    expense_delta = calculate_growth(curr_summary.expense, prev_summary.expense)
+    income_delta = calculate_growth(curr_summary.income, prev_summary.income)
 
     metric_cards = ft.Row(
         [
@@ -607,11 +608,11 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
                 content=_monthly_card(
                     page=page,
                     title="Monthly Expenses",
-                    amount=summary.expense,
+                    amount=curr_summary.expense,
                     delta_pct=expense_delta,
                     is_income=False,
                     logo_src="img/expense-logo.png",
-                    description="Seamlessly categorize and monitor your expenses, empowering you to make informed financial decisions.",
+                    description="Seamlessly categorize and monitor your expenses compared to last month.",
                 ),
                 expand=True,
             ),
@@ -619,11 +620,11 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
                 content=_monthly_card(
                     page=page,
                     title="Monthly Income",
-                    amount=summary.income,
+                    amount=curr_summary.income,
                     delta_pct=income_delta,
                     is_income=True,
                     logo_src="img/income-logo.png",
-                    description="Easily monitor incoming from various sources, ensuring you never miss a payment.",
+                    description="Easily monitor incoming from various sources compared to last month.",
                 ),
                 expand=True,
             ),
