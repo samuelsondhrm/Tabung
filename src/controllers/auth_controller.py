@@ -11,7 +11,7 @@ from models.profile_model import FinancialAccountType
 from utils.password_hasher import PasswordHasher
 from controllers.profile_controller import ProfileController
 from utils.parse import parse_datetime
-from utils.email_service import email_service
+from services.email_service import email_service
 
 
 def send_otp_email(email: str, code: str, purpose: str):
