@@ -3,9 +3,17 @@ import flet as ft
 import shutil
 import os
 import time
+import re
 from typing import Dict, Optional
 from models.goal_budget_model import GoalBudgetModel
 from views import theme
+
+
+def _format_amount(value: str) -> str:
+    raw = re.sub(r"[^0-9]", "", value or "")
+    if not raw:
+        return ""
+    return f"{int(raw):,}".replace(",", ".")
 
 
 def open_add_item_dialog(
@@ -41,14 +49,17 @@ def open_add_item_dialog(
         content_padding=15,
     )
 
+    amount_field.on_change = (
+        lambda e: setattr(amount_field, "value", _format_amount(e.control.value or ""))
+        or page.update()
+    )
+
     # State untuk gambar
     selected_image_state: Dict[str, Optional[str]] = {"path": None}
 
     def on_file_picked(e: ft.FilePickerResultEvent):
         if e.files:
             original_path = e.files[0].path
-
-            # Path penyimpanan di dalam assets
             upload_dir = os.path.join("img", "uploads")
             os.makedirs(upload_dir, exist_ok=True)
 
@@ -57,7 +68,6 @@ def open_add_item_dialog(
 
             try:
                 shutil.copy(original_path, dest_path)
-                # Simpan path relatif agar bisa dibaca Flet dari 'assets' root
                 relative_path_for_db = f"img/uploads/{file_name}"
 
                 selected_image_state["path"] = relative_path_for_db

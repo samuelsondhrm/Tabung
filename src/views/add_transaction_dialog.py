@@ -16,13 +16,33 @@ def _format_amount(value: str) -> str:
     return f"{int(raw):,}".replace(",", ".")
 
 
+def _auto_format_date(val: str) -> str:
+    # Hapus semua karakter non-digit
+    digits = re.sub(r"[^0-9]", "", val)
+
+    # Format YYYY/MM/DD
+    if len(digits) > 4:
+        digits = digits[:4] + "/" + digits[4:]
+    if len(digits) > 7:
+        digits = digits[:7] + "/" + digits[7:]
+
+    return digits[:10]
+
+
+def _auto_format_time(val: str) -> str:
+    digits = re.sub(r"[^0-9]", "", val)
+    # Format HH:MM
+    if len(digits) > 2:
+        digits = digits[:2] + ":" + digits[2:]
+    return digits[:5]
+
+
 def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
     ctrl = TransactionController()
     accounts_data = ctrl.get_user_accounts(user_id)
     goals_data = GoalBudgetModel.get_goals(user_id)
     has_goals = len(goals_data) > 0
 
-    # --- UI Components Setup ---
     tx_type_radio = ft.RadioGroup(
         value="Expense",
         content=ft.Row(
@@ -95,35 +115,49 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
     )
 
     date_field = ft.TextField(
-        label="Date", value=datetime.now().strftime("%Y-%m-%d"), dense=True, expand=2
+        label="Date",
+        value=datetime.now().strftime("%Y/%m/%d"),  # Default format with slash
+        hint_text="YYYY/MM/DD",
+        dense=True,
+        expand=2,
+        bgcolor="white",
     )
+
+    def on_date_change(e):
+        formatted = _auto_format_date(e.control.value)
+        date_field.value = formatted
+        date_field.update()
+
+    date_field.on_change = on_date_change
+
     time_field = ft.TextField(
-        label="Time", value=datetime.now().strftime("%H:%M"), dense=True, expand=1
+        label="Time",
+        value=datetime.now().strftime("%H:%M"),
+        hint_text="HH:MM",
+        dense=True,
+        expand=1,
+        bgcolor="white",
     )
+
+    def on_time_change(e):
+        formatted = _auto_format_time(e.control.value)
+        time_field.value = formatted
+        time_field.update()
+
+    time_field.on_change = on_time_change
+
     note_field = ft.TextField(
         label="Description", multiline=True, min_lines=2, bgcolor="white"
     )
     error_text = ft.Text("", color=theme.EXPENSE_COLOR)
 
-    # --- Helper untuk Menampilkan Alert Dialog ---
     def _show_alert_dialog(alert_info: dict):
         message = alert_info["message"]
-
-        # Tentukan Warna & Icon berdasarkan pesan (Info vs Warning)
         is_info = "INFO" in message
+        icon_color = "#E6A23C" if is_info else theme.EXPENSE_COLOR
+        icon_icon = ft.icons.INFO_ROUNDED if is_info else ft.icons.WARNING_ROUNDED
+        title_text = "INFO ANGGARAN" if is_info else "PERINGATAN ANGGARAN"
 
-        # Default: Merah (Peringatan/Critical)
-        icon_color = theme.EXPENSE_COLOR
-        icon_icon = ft.icons.WARNING_ROUNDED
-        title_text = "PERINGATAN ANGGARAN"
-
-        if is_info:
-            # Kuning/Orange (Info 50%)
-            icon_color = "#E6A23C"
-            icon_icon = ft.icons.INFO_ROUNDED
-            title_text = "INFO ANGGARAN"
-
-        # Membuat Dialog Alert (Popup Tengah)
         alert_dialog = ft.AlertDialog(
             modal=True,
             title=ft.Column(
@@ -144,7 +178,7 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
                     color=theme.TEXT_DARK,
                 ),
                 padding=ft.padding.symmetric(horizontal=10),
-                width=350,  # Lebar fix agar terlihat seperti card
+                width=350,
             ),
             actions=[
                 ft.ElevatedButton(
@@ -162,7 +196,6 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
             shape=ft.RoundedRectangleBorder(radius=16),
             bgcolor="white",
         )
-
         page.dialog = alert_dialog
         alert_dialog.open = True
         page.update()
@@ -171,7 +204,6 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
         dlg.open = False
         page.update()
 
-    # --- Fungsi Submit ---
     def submit(e):
         raw_amt = amount_field.value or ""
         amt = raw_amt.replace(".", "")
@@ -181,6 +213,7 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
             if category_dropdown.value == TransactionCategory.SAVINGS
             else None
         )
+        final_date = (date_field.value or "").replace("/", "-")
 
         res = ctrl.add_transaction(
             user_id=user_id,
@@ -188,28 +221,21 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
             amount_str=amt,
             category=category_dropdown.value or "Other",
             account_id=account_dropdown.value or "",
-            date_str=date_field.value or "",
+            date_str=final_date,
             time_str=time_field.value or "",
             note=note_field.value or "",
             goal_id=gid,
         )
 
         if res["success"]:
-            # 1. Tutup Dialog Input Transaksi
             dialog.open = False
             page.update()
-
-            # 2. Refresh Dashboard di background
             on_success_reload()
 
-            # 3. Cek apakah ada Alert?
             alert_info = res.get("alert")
-
             if alert_info and alert_info.get("alert_triggered"):
-                # JIKA ADA ALERT: Tampilkan Popup Tengah
                 _show_alert_dialog(alert_info)
             else:
-                # JIKA AMAN: Tampilkan SnackBar Sukses Biasa
                 page.snack_bar = ft.SnackBar(
                     ft.Text("Transaksi berhasil disimpan!"), bgcolor=theme.PRIMARY_GREEN
                 )
@@ -221,7 +247,6 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
 
     submit_btn.on_click = submit
 
-    # --- Main Transaction Dialog ---
     dialog = ft.AlertDialog(
         modal=True,
         bgcolor=theme.CREAM,
