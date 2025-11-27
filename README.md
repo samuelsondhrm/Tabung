@@ -77,7 +77,11 @@ IF2150-2025-K01-G11-Tabung/
 │   └── utils/              # Helper utilities
 ├── doc/                    # Documentation and screenshots
 ├── img/                    # Visual assets (icons, images)
-└── font/                   # Custom fonts
+├── font/                   # Custom fonts
+├── pyproject.toml          # Project dependencies
+├── pyproject.toml          # Project dependencies
+└── .env.example            # Example for .env file
+
 ```
 
 ## 📋 Implemented Modules
