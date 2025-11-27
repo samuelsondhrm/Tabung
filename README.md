@@ -1,11 +1,12 @@
+<p align="center">
+  <img src="./img/header.png" />
+</p>
+
 # Tabung - Personal Finance Tracker  
 ### IF2150 Software Engineering
 
 Tabung is a desktop personal finance application built using **Python 3.12** and **Flet**.  
 
-<p align="center">
-  <img src="./img/logo-white.png" />
-</p>
 ## 🚀 Project Overview
 
 Tabung helps users manage their financial activities, including:
@@ -94,9 +95,9 @@ IF2150-2025-K01-G11-Tabung/
 | `auth_controller.py` | 13524037 | User authentication (login, registration, OTP verification) |
 | `profile_controller.py` | 13524056 | User profile and financial account management |
 | `transaction_controller.py` | 13524001, 13524044 | Transaction creation, retrieval, and management |
-| `report_controller.py` | 13524027 | Financial reports and analytics generation |
-| `alert_controller.py` | 13524027 | Budget alerts and notifications |
-| `notification_controller.py` | 13524027 | Notification scheduling and delivery |
+| `report_controller.py` | 13524056 | Financial reports and analytics generation |
+| `alert_controller.py` | 13524056 | Budget alerts and notifications |
+| `notification_controller.py` | 13524056 | Notification scheduling and delivery |
 | `support_controller.py` | 13524037 | User support and feedback management |
 | `user_controller.py` | 13524037 | User account operations |
 | `database.py` | 13524037 | SQLite database initialization and schema |
