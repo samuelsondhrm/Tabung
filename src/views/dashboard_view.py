@@ -81,13 +81,10 @@ def _load_daily_expense_current_month(user_id: str) -> List[Tuple[date, float]]:
             datetime.strptime(d, "%Y-%m-%d").date(): float(t or 0) for d, t in rows
         }
 
-        # Generate dates for current month until today
         today = date.today()
         start_of_month = today.replace(day=1)
 
         result: List[Tuple[date, float]] = []
-        # Loop dari tanggal 1 sampai hari ini (atau akhir bulan jika ingin full chart)
-        # Kita tampilkan sampai hari ini saja untuk visualisasi progress
         curr = start_of_month
         while curr <= today:
             result.append((curr, by_date.get(curr, 0.0)))
@@ -158,13 +155,13 @@ def _monthly_card(
         expand=True,
     )
 
-    def go_transactions(_):
-        page.go("/transactions")
+    def go_reports(_):
+        page.go("/reports")
 
     view_more_btn = ft.OutlinedButton(
         "View more",
         height=40,
-        on_click=go_transactions,
+        on_click=go_reports,
         style=ft.ButtonStyle(
             shape=ft.RoundedRectangleBorder(radius=theme.RADIUS),
             side=ft.BorderSide(color=theme.MAROON, width=1.2),
@@ -269,17 +266,10 @@ def _build_line_chart(
     )
 
 
-def _budget_overview_card(
-    page: ft.Page, total_expense: float, total_budget: float
-) -> ft.Container:
-    progress = 0 if total_budget == 0 else min(max(total_expense / total_budget, 0), 1)
+def _budget_overview_card(page: ft.Page, budgets_list: List[Any]) -> ft.Container:
+    # REVISI: Tampilan breakdown per item
 
-    manage_text: ft.Text = ft.Text(
-        "Manage",
-        size=12,
-        color="#6C5C4F",
-        weight=ft.FontWeight.BOLD,
-    )
+    manage_text = ft.Text("Manage", size=12, color="#6C5C4F", weight=ft.FontWeight.BOLD)
 
     def on_manage_hover(e: ft.HoverEvent):
         manage_text.style = ft.TextStyle(
@@ -304,6 +294,73 @@ def _budget_overview_card(
         ),
     )
 
+    if not budgets_list:
+        content = ft.Container(
+            content=ft.Text(
+                "No Budgets yet. Add one from Reports page.",
+                color="#6C5C4F",
+                size=12,
+                text_align=ft.TextAlign.CENTER,
+            ),
+            alignment=ft.alignment.center,
+            expand=True,
+        )
+    else:
+        # Build Rows
+        items = []
+        # Tampilkan maksimal 3-4 item agar muat di card
+        for b in budgets_list[:4]:
+            limit = b.limit_amount or 1
+            spent = b.spent_amount or 0
+            pct = min(max(spent / limit, 0), 1.0)
+
+            # Warna bar: Orange jika > 80%, Merah jika > 100%, Hijau default
+            color = theme.PRIMARY_GREEN
+            if pct >= 1.0:
+                color = theme.EXPENSE_COLOR
+            elif pct >= 0.8:
+                color = "orange"
+
+            items.append(
+                ft.Column(
+                    [
+                        ft.Row(
+                            [
+                                ft.Text(
+                                    b.category,
+                                    size=12,
+                                    weight=ft.FontWeight.BOLD,
+                                    color=theme.TEXT_DARK,
+                                    no_wrap=True,
+                                    max_lines=1,
+                                    overflow=ft.TextOverflow.ELLIPSIS,
+                                    expand=True,
+                                ),
+                                ft.Text(
+                                    f"{int(pct * 100)}%", size=12, color=theme.TEXT_DARK
+                                ),
+                            ],
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        ),
+                        ft.ProgressBar(
+                            value=pct,
+                            color=color,
+                            bgcolor="#DDCFC3",
+                            height=5,
+                            border_radius=3,
+                        ),
+                    ],
+                    spacing=2,
+                )
+            )
+
+        content = ft.Column(
+            items,
+            spacing=10,
+            scroll=ft.ScrollMode.HIDDEN,
+            expand=True,
+        )
+
     return ft.Container(
         height=SIDE_CARD_HEIGHT,
         content=theme.card_container(
@@ -316,36 +373,15 @@ def _budget_overview_card(
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
-            ft.Column(
-                [
-                    ft.Text(
-                        f"{theme.format_currency(total_expense)} / {theme.format_currency(total_budget)} ({progress * 100:.0f}%)",
-                        color=theme.TEXT_DARK,
-                        size=12,
-                    ),
-                    ft.ProgressBar(
-                        value=progress,
-                        bgcolor="#DDCFC3",
-                        color=theme.PRIMARY_GREEN
-                        if progress < 0.8
-                        else ("orange" if progress < 1.0 else theme.EXPENSE_COLOR),
-                    ),
-                ],
-                spacing=6,
-            ),
+            content,
             expand=False,
         ),
     )
 
 
-def _savings_goals_card(
-    page: ft.Page, total_target: float, total_current: float, goals_count: int
-) -> ft.Container:
-    view_all_text: ft.Text = ft.Text(
-        "View all",
-        size=12,
-        color="#6C5C4F",
-        weight=ft.FontWeight.BOLD,
+def _savings_goals_card(page: ft.Page, goals_list: List[Any]) -> ft.Container:
+    view_all_text = ft.Text(
+        "View all", size=12, color="#6C5C4F", weight=ft.FontWeight.BOLD
     )
 
     def on_view_all_hover(e: ft.HoverEvent):
@@ -371,30 +407,63 @@ def _savings_goals_card(
         ),
     )
 
-    progress = 0 if total_target == 0 else min(max(total_current / total_target, 0), 1)
+    if not goals_list:
+        content = ft.Container(
+            content=ft.Text(
+                "No goals yet. Add one from Reports page.",
+                color="#6C5C4F",
+                size=12,
+                text_align=ft.TextAlign.CENTER,
+            ),
+            alignment=ft.alignment.center,
+            expand=True,
+        )
+    else:
+        items = []
+        for g in goals_list[:4]:
+            target = g.target_amount or 1
+            curr = g.current_amount or 0
+            pct = min(max(curr / target, 0), 1.0)
 
-    content = (
-        ft.Column(
-            [
-                ft.Text(
-                    f"{goals_count} goal{'s' if goals_count != 1 else ''}",
-                    color="#6C5C4F",
-                    size=12,
-                ),
-                ft.Text(
-                    f"{theme.format_currency(total_current)} / {theme.format_currency(total_target)} ({progress * 100:.0f}%)",
-                    color=theme.TEXT_DARK,
-                    size=12,
-                ),
-                ft.ProgressBar(value=progress, bgcolor="#DDCFC3", color="#C8A165"),
-            ],
-            spacing=6,
+            items.append(
+                ft.Column(
+                    [
+                        ft.Row(
+                            [
+                                ft.Text(
+                                    g.name,
+                                    size=12,
+                                    weight=ft.FontWeight.BOLD,
+                                    color=theme.TEXT_DARK,
+                                    no_wrap=True,
+                                    max_lines=1,
+                                    overflow=ft.TextOverflow.ELLIPSIS,
+                                    expand=True,
+                                ),
+                                ft.Text(
+                                    f"{int(pct * 100)}%", size=12, color=theme.TEXT_DARK
+                                ),
+                            ],
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        ),
+                        ft.ProgressBar(
+                            value=pct,
+                            color="#C8A165",
+                            bgcolor="#DDCFC3",
+                            height=5,
+                            border_radius=3,
+                        ),
+                    ],
+                    spacing=2,
+                )
+            )
+
+        content = ft.Column(
+            items,
+            spacing=10,
+            scroll=ft.ScrollMode.HIDDEN,
+            expand=True,
         )
-        if goals_count > 0
-        else ft.Text(
-            "No goals yet. Add one from Reports page.", color="#6C5C4F", size=12
-        )
-    )
 
     return ft.Container(
         height=SIDE_CARD_HEIGHT,
@@ -566,13 +635,8 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
     daily_exp = _load_daily_expense_current_month(user_id)
 
     category_budgets = GoalBudgetModel.get_budgets(user_id)
-    total_budget = sum(b.limit_amount for b in category_budgets)
-    total_expense = curr_summary.expense
 
     saving_goals = GoalBudgetModel.get_goals(user_id)
-    total_target = sum(g.target_amount for g in saving_goals)
-    total_current = sum(g.current_amount for g in saving_goals)
-    goals_count = len(saving_goals)
 
     alert_ctrl.check_budget_status(user_id)
 
@@ -639,10 +703,8 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
                 expand=1,
                 content=ft.Column(
                     [
-                        _budget_overview_card(page, total_expense, total_budget),
-                        _savings_goals_card(
-                            page, total_target, total_current, goals_count
-                        ),
+                        _budget_overview_card(page, category_budgets),
+                        _savings_goals_card(page, saving_goals),
                     ],
                     spacing=theme.GAP,
                 ),
