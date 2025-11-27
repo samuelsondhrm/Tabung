@@ -24,7 +24,7 @@ def run_app(page: ft.Page):
 
     # --- LOGO SETUP ---
     # Ganti "img/logo-brown.png" dengan path file icon .png/.ico Anda
-    page.window.icon = "img/logo-brown.png"
+    page.window.icon = "img/logo.png"
 
     page.update()
 
@@ -96,4 +96,4 @@ def run_app(page: ft.Page):
 
 
 if __name__ == "__main__":
-    ft.app(target=run_app)
+    ft.app(target=run_app, assets_dir="..")
