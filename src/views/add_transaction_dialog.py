@@ -72,7 +72,6 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
         options=goal_options,
         bgcolor="white",
         visible=False,
-        border_radius=theme.RADIUS,
     )
 
     no_goal_warning = ft.Container(
@@ -80,7 +79,6 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
         visible=False,
         padding=10,
         bgcolor="#FFE5E5",
-        border_radius=theme.RADIUS,
     )
 
     submit_btn = ft.ElevatedButton("Submit", bgcolor=theme.PRIMARY_GREEN, color="white")
