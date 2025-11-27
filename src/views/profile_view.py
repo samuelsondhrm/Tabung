@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-
+import re
 import flet as ft
 
 from controllers.profile_controller import ProfileController
@@ -9,6 +9,16 @@ from models.profile_model import FinancialAccountType
 from models.user_model import UserModel
 from views import theme
 from views.main_layout import build_main_layout
+
+
+def _format_amount(value: str) -> str:
+    """Format string input to number with thousands separator (dots)"""
+    if not value:
+        return ""
+    clean_val = re.sub(r"[^0-9]", "", str(value))
+    if not clean_val:
+        return ""
+    return "{:,}".format(int(clean_val)).replace(",", ".")
 
 
 def _show_snackbar(page: ft.Page, message: str, is_error: bool = False):
@@ -23,7 +33,6 @@ def _show_snackbar(page: ft.Page, message: str, is_error: bool = False):
 
 def _profile_header(user: UserModel) -> ft.Container:
     """Profile header with avatar and basic info"""
-    # Get initials from name
     initials = "".join([word[0].upper() for word in user.name.split()[:2]])
 
     avatar = ft.Container(
@@ -119,7 +128,6 @@ def _personal_info_section(
             _show_snackbar(page, "No changes detected")
             return
 
-        # Update the user name
         user.rename(new_name)
         _show_snackbar(page, "Profile updated successfully!")
 
@@ -250,30 +258,43 @@ def _financial_settings_section(
     monthly_budget = profile.monthly_budget if profile else 0.0
     savings_target = profile.target_savings if profile else 0.0
 
+    def on_budget_change(e):
+        e.control.value = _format_amount(e.control.value)
+        e.control.update()
+
+    def on_savings_change(e):
+        e.control.value = _format_amount(e.control.value)
+        e.control.update()
+
     budget_field = ft.TextField(
         label="Monthly Budget",
-        value=str(monthly_budget),
+        value=_format_amount(str(int(monthly_budget))),
         border_radius=theme.RADIUS,
         bgcolor="white",
         prefix_icon=ft.icons.ACCOUNT_BALANCE_WALLET_OUTLINED,
         keyboard_type=ft.KeyboardType.NUMBER,
         suffix_text="IDR",
+        on_change=on_budget_change,
     )
 
     savings_field = ft.TextField(
         label="Savings Target",
-        value=str(savings_target),
+        value=_format_amount(str(int(savings_target))),
         border_radius=theme.RADIUS,
         bgcolor="white",
         prefix_icon=ft.icons.SAVINGS_OUTLINED,
         keyboard_type=ft.KeyboardType.NUMBER,
         suffix_text="IDR",
+        on_change=on_savings_change,
     )
 
     def save_financial_settings(_):
         try:
-            budget = float(budget_field.value or 0)
-            savings = float(savings_field.value or 0)
+            budget_val = (budget_field.value or "0").replace(".", "")
+            savings_val = (savings_field.value or "0").replace(".", "")
+
+            budget = float(budget_val)
+            savings = float(savings_val)
 
             if budget < 0 or savings < 0:
                 _show_snackbar(page, "Values cannot be negative", is_error=True)
@@ -357,7 +378,6 @@ def _financial_accounts_section(
 ) -> ft.Container:
     """Section for managing financial accounts"""
 
-    # Container for accounts list
     accounts_column = ft.Column(spacing=8)
 
     def load_accounts():
@@ -456,10 +476,8 @@ def _financial_accounts_section(
 
         page.update()
 
-    # Initial load
     load_accounts()
 
-    # Add account dialog fields
     account_name_field = ft.TextField(
         label="Account Name",
         hint_text="e.g., Main Wallet, BCA Savings",
@@ -486,7 +504,15 @@ def _financial_accounts_section(
         prefix_icon=ft.icons.PAYMENTS_OUTLINED,
         keyboard_type=ft.KeyboardType.NUMBER,
         suffix_text="IDR",
-        value="0",
+        value="",
+    )
+
+    # Add on_change handler for auto-formatting
+    initial_balance_field.on_change = (
+        lambda e: setattr(
+            initial_balance_field, "value", _format_amount(e.control.value)
+        )
+        or page.update()
     )
 
     account_number_field = ft.TextField(
@@ -503,7 +529,9 @@ def _financial_accounts_section(
         acc_number = (account_number_field.value or "").strip() or None
 
         try:
-            balance = float(initial_balance_field.value or 0)
+            # Remove dots before parsing
+            raw_balance = (initial_balance_field.value or "0").replace(".", "")
+            balance = float(raw_balance)
         except ValueError:
             _show_snackbar(page, "Please enter a valid balance", is_error=True)
             return
@@ -529,7 +557,7 @@ def _financial_accounts_section(
             _show_snackbar(page, "Financial account added successfully!")
             account_name_field.value = ""
             account_number_field.value = ""
-            initial_balance_field.value = "0"
+            initial_balance_field.value = ""
             account_type_dropdown.value = FinancialAccountType.CASH
             load_accounts()
         else:
@@ -587,13 +615,11 @@ def build_profile_view(page: ft.Page, user_id: str) -> ft.View:
     user_controller = UserController()
     profile_controller = ProfileController()
 
-    # Get user data
     user = UserModel.find_by_email(str(page.session.get("user_email")))
     if not user:
         page.go("/login")
         return ft.View(route="/profile", controls=[])
 
-    # Build sections
     header = _profile_header(user)
     personal_info = _personal_info_section(page, user, user_controller)
     password_section = _password_section(page, user, user_controller)
@@ -601,7 +627,6 @@ def build_profile_view(page: ft.Page, user_id: str) -> ft.View:
     financial_accounts = _financial_accounts_section(page, user_id, profile_controller)
     account_actions = _account_actions_section(page)
 
-    # Layout
     left_column = ft.Column(
         [
             header,
