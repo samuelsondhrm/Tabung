@@ -152,3 +152,29 @@ class UserModel:
             self.name = new_name
         finally:
             conn.close()
+
+    def verify(self) -> bool:
+        conn = db.get_connection()
+        cursor = conn.cursor()
+        now = datetime.now()
+
+        try:
+            cursor.execute(
+                """
+                UPDATE users 
+                SET is_verified = 1, verified_at = ?, updated_at = ? 
+                WHERE user_id = ?
+                """,
+                (now, now, self.user_id),
+            )
+            conn.commit()
+
+            self.is_verified = True
+            self.verified_at = now
+            self.updated_at = now
+            return True
+        except sqlite3.Error as e:
+            print(f"Error verifying user: {e}")
+            return False
+        finally:
+            conn.close()

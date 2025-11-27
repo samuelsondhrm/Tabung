@@ -1,8 +1,7 @@
 # Tabung - Personal Finance Tracker  
-### IF2150 Software Engineering — Group 11
+### IF2150 Software Engineering
 
-Tabung is a desktop personal finance application built upon **Python v3.12** and **Flet**.  
-This repository contains its overview, initial setup, project structure, and team workflow guidelines.
+Tabung is a desktop personal finance application built using **Python 3.12** and **Flet**.  
 
 ## 🚀 Project Overview
 
@@ -14,21 +13,9 @@ Tabung helps users manage their financial activities, including:
 - Dashboard insights and financial reports  
 - Alerts and notifications  
 
-This project follows an MVC-inspired architecture based on the Software Design Document.
+This project follows an MVC-inspired architecture in object oriented Python.
 
-## 📦 Project Structure
-
-- `src/main.py` – the main entry point of the application
-- `src/app.py` – contains the Flet configuration and routing between pages
-- `src/views/` – the GUI layer (login, dashboard, transactions, reports, profile)
-- `src/controllers/` – use-case logic that connects the views with the models
-- `src/models/` – data representation and SQLite database access
-- `src/services/` – technical utilities such as OTP generation, email handling, and password hashing
-- `src/dto/` – data transfer objects used to pass structured data between layers
-- `doc/` – implementation documentation and UI screenshots for reporting
-- `img/` – visual assets such as icons or images used by the application
-
-## 🛠️ Development Environment Setup
+## 🛠️ How to Run
 
 ### 1. Clone the Repository
 ```bash
@@ -63,30 +50,91 @@ source .venv/bin/activate
 uv sync --all-extras --dev
 ```
 
-### 6. Install Pre-Commit Hooks
+### 6. Fill in Necessary Environment Variables
 ```bash
-uv run pre-commit install
+SMTP_SERVER=smpt.gmail.com # keep this
+SMTP_PORT=587 # keep this
+SENDER_EMAIL= 
+SENDER_PASSWORD=
+SENDER_NAME=Tabung Finance
 ```
 
-### 6. Deactivate Virtual Environment
+### 7. Run the application
 ```bash
-deactivate
+cd src
+flet run
 ```
 
-## 👥 Team Workflow Guidelines
 
-- Always activate the virtual environment before development.
-- Use clear, semantic commit messages:
-  - `feat:` – adds a new feature or functionality to the project.
-  - `fix:` – resolves a bug, error, or defect in the code.
-  - `docs:` – updates documentation such as README, comments, or guides without changing application logic.
-  - `style:` – applies formatting changes (spacing, indentation, code style) that do not affect behavior or logic.
-  - `refactor:` – restructures or reorganizes code without adding new features or fixing bugs, usually to improve readability or maintainability.
-  - `test:` – adds new test cases, updates existing ones, or fixes broken tests.
-  - `chore:` – performs routine maintenance tasks such as updating dependencies, build scripts, configuration files, or cleanup.
-- Keep project structure consistent with the DPPL.
+## 📦 Project Structure
+
+```
+IF2150-2025-K01-G11-Tabung/
+├── src/
+│   ├── controllers/        # Use-case logic connecting views with models
+│   ├── models/             # Data representation and SQLite database access
+│   ├── views/              # GUI layer (Flet UI components)
+│   └── utils/              # Helper utilities
+├── doc/                    # Documentation and screenshots
+├── img/                    # Visual assets (icons, images)
+└── font/                   # Custom fonts
+```
+
+## 📋 Implemented Modules
+
+| Module Name | Contributor(s) | Description |
+|------------|----------------|-------------|
+| `auth_controller.py` | 13524037 | User authentication (login, registration, OTP verification) |
+| `profile_controller.py` | 13524056 | User profile and financial account management |
+| `transaction_controller.py` | 13524001, 13524044 | Transaction creation, retrieval, and management |
+| `report_controller.py` | 13524027 | Financial reports and analytics generation |
+| `alert_controller.py` | 13524027 | Budget alerts and notifications |
+| `notification_controller.py` | 13524027 | Notification scheduling and delivery |
+| `support_controller.py` | 13524037 | User support and feedback management |
+| `user_controller.py` | 13524037 | User account operations |
+| `database.py` | 13524037 | SQLite database initialization and schema |
+| `auth_model.py` | 13524037 | Authentication data operations |
+| `profile_model.py` | 13524056 | Profile and financial account data operations |
+| `transaction_model.py` | 13524001, 13524044 | Transaction data operations |
+| `goal_budget_model.py` | 13524027 | Budget and savings goal data operations |
+| `alert_model.py` | 13524027 | Alert data operations |
+| `notification_model.py` | 13524027 | Notification data operations |
+| `support_model.py` | 13524037 | Support ticket data operations |
+| `report_service.py` | 13524027 | Report data aggregation and analysis |
+| `login_view.py` | 13524037 | Login page UI |
+| `registration_view.py` | 13524037 | Registration page UI |
+| `otp_verification_view.py` | 13524037 | OTP verification page UI |
+| `forgot_password_view.py` | 13524037 | Password recovery page UI |
+| `reset_password_view.py` | 13524037 | Password reset page UI |
+| `dashboard_view.py` | 13524001, 13524044 | Main dashboard UI |
+| `transactions_view.py` | 13524001, 13524044 | Transaction list and management UI |
+| `reports_view.py` | 13524027 | Financial reports UI |
+| `profile_view.py` | 13524056 | User profile settings UI |
+| `support_view.py` | 13524037 | Support and feedback UI |
+| `add_transaction_dialog.py` | 13524001, 13524044 | Transaction creation dialog |
+| `add_item_dialog.py` | 13524027 | Budget/goal creation dialog |
+| `email_service.py` | 13524027 | Email sending service |
+| `password_hasher.py` | 13524027 | Password hashing utilities |
+| `auth_utils.py` | 13524037 | Authentication helper functions |
+
+## 🗄️ Database Schema
+
+| Table Name | Attributes | Description |
+|-----------|------------|-------------|
+| `users` | user_id (PK), email, password_hash, name, is_verified, is_default, created_at, verified_at, updated_at, last_login_at | User account information |
+| `otp_codes` | code (PK), email, purpose, issued_at, expires_at, attempts, consumed | OTP verification codes |
+| `sessions` | session_id (PK), user_id (FK), issued_at, expired_at, revoked | User login sessions |
+| `profiles` | user_id (PK, FK), monthly_budget, target_savings, created_at, updated_at | User financial profiles |
+| `financial_accounts` | account_id (PK), user_id (FK), name, type, balance, account_number, is_default, created_at | User bank accounts and wallets |
+| `transactions` | transaction_id (PK), user_id (FK), account_id (FK), category, type, amount, note, date, time, goal_id (FK), created_at | Financial transactions |
+| `alerts` | alert_id (PK), user_id (FK), message, trigger_condition, triggered_at | Budget and financial alerts |
+| `notifications` | notif_id (PK), user_id (FK), message, schedule, category, is_sent, created_at | Scheduled notifications |
+| `category_budgets` | budget_id (PK), user_id (FK), category, limit_amount, image_path, created_at | Category-based budget limits |
+| `saving_goals` | goal_id (PK), user_id (FK), name, target_amount, current_amount, image_path, created_at | Savings goals and progress |
+
 
 ## 👥 Authors
+### K01-G11
 | NIM      | Nama                            |
 | -------- | ------------------------------- |
 | 13524001 | Samuelson Dharmawan Tanuraharja |

@@ -13,7 +13,7 @@ class SQLiteDB:
         conn = self.get_connection()
         cursor = conn.cursor()
 
-        # Add users table
+        # Users Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -28,10 +28,10 @@ class SQLiteDB:
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 last_login_at DATETIME
             )
-        """
+            """
         )
 
-        # Add otp_codes table
+        # OTP Codes Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS otp_codes (
@@ -43,10 +43,10 @@ class SQLiteDB:
                 attempts INTEGER DEFAULT 0,
                 consumed INTEGER DEFAULT 0
             )
-        """
+            """
         )
 
-        # Add sessions table
+        # Sessions Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS sessions (
@@ -57,20 +57,21 @@ class SQLiteDB:
                 revoked INTEGER DEFAULT 0,
                 FOREIGN KEY (user_id) REFERENCES users(user_id)
             )
-        """
+            """
         )
 
-        # Add Profiles Table
+        # Profiles Table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS profiles (
                 user_id TEXT PRIMARY KEY,
+                monthly_budget REAL DEFAULT 0,
                 target_savings REAL DEFAULT 0,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(user_id)
             )
-        """
+            """
         )
 
         # Financial Accounts Table
@@ -87,17 +88,87 @@ class SQLiteDB:
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(user_id)
             )
+            """
+        )
+
+        # Transactions Table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS transactions (
+                transaction_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                account_id TEXT NOT NULL,
+                category TEXT NOT NULL,
+                type TEXT NOT NULL,
+                amount REAL NOT NULL,
+                note TEXT,
+                date TEXT NOT NULL,
+                time TEXT NOT NULL,
+                goal_id TEXT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(user_id),
+                FOREIGN KEY (account_id) REFERENCES financial_accounts(account_id),
+                FOREIGN KEY (goal_id) REFERENCES saving_goals(goal_id)
+            )
+            """
+        )
+
+        # Alerts Table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS alerts (
+                alert_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                message TEXT NOT NULL,
+                trigger_condition TEXT,
+                triggered_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+            )
+            """
+        )
+
+        # Notification Table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS notifications (
+                notif_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                message TEXT NOT NULL,
+                schedule DATETIME NOT NULL,
+                category TEXT,
+                is_sent INTEGER DEFAULT 0, -- 0: Pending, 1: Sent/Read
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+            )
+            """
+        )
+
+        # Category Budget
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS category_budgets (
+                budget_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                category TEXT NOT NULL,
+                limit_amount REAL NOT NULL,
+                image_path TEXT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(user_id),
+                UNIQUE(user_id, category)
+            )
         """
         )
 
-        # Categories Table
+        # Saving Goals
         cursor.execute(
             """
-            CREATE TABLE IF NOT EXISTS categories (
-                category_id TEXT PRIMARY KEY,
+            CREATE TABLE IF NOT EXISTS saving_goals (
+                goal_id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
                 name TEXT NOT NULL,
-                type TEXT NOT NULL, -- 'Income' atau 'Expense'
+                target_amount REAL NOT NULL,
+                current_amount REAL DEFAULT 0,
+                image_path TEXT,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(user_id)
             )
@@ -108,5 +179,4 @@ class SQLiteDB:
         conn.close()
 
 
-# Instance global agar bisa dipakai di file lain
 db = SQLiteDB()

@@ -8,6 +8,26 @@ from models.database import db
 from utils.parse import parse_datetime
 
 
+class FinancialAccountType:
+    CASH = "Cash"
+    E_WALLET = "E-Wallet"
+    BANK_TRANSFER = "Bank Transfer"
+    CREDIT_CARD = "Credit Card"
+    INVESTMENT = "Investment"
+    OTHER = "Other"
+
+    @classmethod
+    def list(cls):
+        return [
+            cls.CASH,
+            cls.E_WALLET,
+            cls.BANK_TRANSFER,
+            cls.CREDIT_CARD,
+            cls.INVESTMENT,
+            cls.OTHER,
+        ]
+
+
 @dataclass
 class FinancialAccount:
     account_id: str
@@ -20,19 +40,11 @@ class FinancialAccount:
 
 
 @dataclass
-class Category:
-    category_id: str
-    user_id: str
-    name: str
-    type: str
-
-
-@dataclass
 class ProfileModel:
     user_id: str
+    monthly_budget: float
     target_savings: float
     accounts: List[FinancialAccount] = field(default_factory=list)
-    categories: List[Category] = field(default_factory=list)
     updated_at: Optional[datetime] = None
 
     @staticmethod
@@ -42,16 +54,19 @@ class ProfileModel:
 
         try:
             cursor.execute(
-                "SELECT target_savings, updated_at FROM profiles WHERE user_id = ?",
+                "SELECT monthly_budget, target_savings, updated_at FROM profiles WHERE user_id = ?",
                 (user_id,),
             )
             row = cursor.fetchone()
 
             if not row:
-                return ProfileModel(user_id=user_id, target_savings=0.0)
+                return ProfileModel(
+                    user_id=user_id, monthly_budget=0.0, target_savings=0.0
+                )
 
-            target_savings = row[0]
-            updated_at = parse_datetime(row[1])
+            monthly_budget = row[0]
+            target_savings = row[1]
+            updated_at = parse_datetime(row[2])
 
             cursor.execute(
                 "SELECT * FROM financial_accounts WHERE user_id = ?", (user_id,)
@@ -71,43 +86,48 @@ class ProfileModel:
                     )
                 )
 
-            cursor.execute("SELECT * FROM categories WHERE user_id = ?", (user_id,))
-            cat_rows = cursor.fetchall()
-            categories = []
-            for r in cat_rows:
-                categories.append(
-                    Category(category_id=r[0], user_id=r[1], name=r[2], type=r[3])
-                )
-
             return ProfileModel(
                 user_id=user_id,
+                monthly_budget=monthly_budget,
                 target_savings=target_savings,
                 accounts=accounts,
-                categories=categories,
                 updated_at=updated_at,
             )
         finally:
             conn.close()
 
     @staticmethod
-    def update_target(user_id: str, target: float) -> bool:
+    def update_targets(
+        user_id: str, budget: Optional[float] = None, savings: Optional[float] = None
+    ) -> bool:
         conn = db.get_connection()
         cursor = conn.cursor()
         try:
             cursor.execute(
                 """
-                INSERT INTO profiles (user_id, target_savings, updated_at)
-                VALUES (?, ?, CURRENT_TIMESTAMP)
-                ON CONFLICT(user_id) DO UPDATE SET
-                    target_savings = excluded.target_savings,
-                    updated_at = CURRENT_TIMESTAMP
-            """,
-                (user_id, target),
+                INSERT INTO profiles (user_id, monthly_budget, target_savings, updated_at)
+                VALUES (?, 0, 0, CURRENT_TIMESTAMP)
+                ON CONFLICT(user_id) DO NOTHING
+                """,
+                (user_id,),
             )
+
+            if budget is not None:
+                cursor.execute(
+                    "UPDATE profiles SET monthly_budget = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",
+                    (budget, user_id),
+                )
+
+            if savings is not None:
+                cursor.execute(
+                    "UPDATE profiles SET target_savings = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",
+                    (savings, user_id),
+                )
+
             conn.commit()
             return True
         except sqlite3.Error as e:
-            print(f"Error updating target: {e}")
+            print(f"Error updating targets: {e}")
             return False
         finally:
             conn.close()
@@ -120,6 +140,10 @@ class ProfileModel:
         balance: float,
         acc_number: Optional[str] = None,
     ) -> bool:
+        if acc_type not in FinancialAccountType.list():
+            print(f"Invalid account type: {acc_type}")
+            return False
+
         account_id = str(uuid.uuid4())
         conn = db.get_connection()
         cursor = conn.cursor()
@@ -141,27 +165,6 @@ class ProfileModel:
             return True
         except sqlite3.Error as e:
             print(f"Error adding account: {e}")
-            return False
-        finally:
-            conn.close()
-
-    @staticmethod
-    def add_category(user_id: str, name: str, cat_type: str) -> bool:
-        category_id = str(uuid.uuid4())
-        conn = db.get_connection()
-        cursor = conn.cursor()
-        try:
-            cursor.execute(
-                """
-                    INSERT INTO categories (category_id, user_id, name, type)
-                    VALUES (?, ?, ?, ?)
-                """,
-                (category_id, user_id, name, cat_type),
-            )
-            conn.commit()
-            return True
-        except sqlite3.Error as e:
-            print(f"Error adding category: {e}")
             return False
         finally:
             conn.close()

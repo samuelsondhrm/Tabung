@@ -2,6 +2,7 @@
 venv/
 env/
 .venv/
+.env
 
 # Python cache
 __pycache__/
@@ -25,3 +26,6 @@ build/
 
 # Flet build output (optional)
 flet_build/
+
+# Uploads images
+img/uploads/

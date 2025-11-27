@@ -1,154 +1,99 @@
-from controllers.user_controller import UserController
-from models.database import db
-from controllers.profile_controller import ProfileController
+from __future__ import annotations
+import flet as ft
+
+from views import theme
+from views.dashboard_view import build_dashboard_view
+from views.login_view import build_login_view
+from views.otp_verification_view import build_otp_view
+from views.profile_view import build_profile_view
+from views.registration_view import build_registration_view
+from views.reports_view import build_reports_view
+from views.transactions_view import build_transactions_view
+from views.terms_privacy_view import build_terms_privacy_view
+from views.forgot_password_view import build_forgot_password_view
+from views.reset_password_view import build_reset_password_view
+from views.support_view import build_support_view
 
 
-def run_test():
-    print("=== MULAI TESTING BACKEND TABUNG ===\n")
+def run_app(page: ft.Page):
+    # --- SETUP WINDOW & THEME ---
+    page.title = "Tabung: Tracker Budget & Keuangan"
+    page.theme_mode = ft.ThemeMode.LIGHT
+    page.bgcolor = theme.CREAM
+    page.scroll = ft.ScrollMode.AUTO
 
-    controller = UserController()
+    # --- LOGO SETUP ---
+    # Ganti "img/logo-brown.png" dengan path file icon .png/.ico Anda
+    page.window.icon = "img/logo.png"
 
-    # Data Dummy untuk Test
-    test_email = "test@example.com"
-    test_password = "passwordSangatRahasia123"
-    test_name = "Pengguna Test"
+    page.update()
 
-    # --- TEST 1: REGISTRASI USER BARU ---
-    print(f"[TEST 1] Mencoba registrasi user: {test_email}")
-    reg_data = {"email": test_email, "password": test_password, "name": test_name}
+    def check_auto_login():
+        if page.client_storage.contains_key("remember_me"):
+            remember_me = page.client_storage.get("remember_me")
+            if remember_me:
+                user_id = page.client_storage.get("user_id")
+                user_email = page.client_storage.get("user_email")
+                session_id = page.client_storage.get("session_id")
 
-    # Hapus user lama jika ada (untuk keperluan test ulang yang bersih)
-    conn = db.get_connection()
-    conn.execute("DELETE FROM users WHERE email = ?", (test_email,))
-    conn.commit()
-    conn.close()
+                if user_id and user_email and session_id:
+                    # Restore session
+                    page.session.set("user_id", user_id)
+                    page.session.set("user_email", user_email)
+                    page.session.set("session_id", session_id)
+                    return True
+        return False
 
-    result_reg = controller.register_user(reg_data)
+    def _build_view_for(route: str) -> ft.View:
+        user_id = page.session.get("user_id")
 
-    if result_reg["success"]:
-        print("Registrasi Berhasil!")
-        user_obj = result_reg["data"]
-        print(
-            f"   Info User: ID={user_obj.user_id}, Hash={user_obj.password_hash[:10]}..."
-        )
+        # Public Routes
+        if route in ("/", "/login"):
+            return build_login_view(page)
+        if route == "/register":
+            return build_registration_view(page)
+        if route == "/otp":
+            return build_otp_view(page, page.session.get("pending_email"))
+        if route == "/terms":
+            return build_terms_privacy_view(page)
+        if route == "/forgot":
+            return build_forgot_password_view(page)
+        if route == "/reset":
+            return build_reset_password_view(page)
+
+        # Protected Routes
+        if not user_id:
+            page.go("/")
+            return build_login_view(page)
+
+        if route == "/dashboard":
+            return build_dashboard_view(page, user_id)
+        if route == "/transactions":
+            return build_transactions_view(page, user_id)
+        if route == "/reports":
+            return build_reports_view(page, user_id)
+        if route == "/profile":
+            return build_profile_view(page, user_id)
+        if route == "/support":
+            return build_support_view(page, user_id)
+
+        # Default fallback
+        page.go("/")
+        return build_login_view(page)
+
+    def route_change(e: ft.RouteChangeEvent):
+        page.views.clear()
+        page.views.append(_build_view_for(e.route))
+        page.update()
+
+    page.on_route_change = route_change
+
+    # Check for auto-login and redirect to dashboard if logged in
+    if check_auto_login():
+        page.go("/dashboard")
     else:
-        print(f"Registrasi Gagal: {result_reg['message']}")
-        return  # Stop test jika registrasi gagal
-
-    print("-" * 30)
-
-    # --- TEST 2: LOGIN (Password Benar) ---
-    print("[TEST 2] Mencoba Login dengan password BENAR")
-    result_login = controller.login(test_email, test_password)
-
-    if result_login["success"]:
-        print("Login Berhasil!")
-        print(f"   Last Login Updated: {result_login['data'].last_login_at}")
-    else:
-        print(f"Login Gagal: {result_login['message']}")
-
-    print("-" * 30)
-
-    # --- TEST 3: LOGIN (Password Salah) ---
-    print("[TEST 3] Mencoba Login dengan password SALAH")
-    result_login_fail = controller.login(test_email, "passwordNgawur")
-
-    if not result_login_fail["success"]:
-        print(
-            f"Sistem menolak password salah dengan benar. Pesan: {result_login_fail['message']}"
-        )
-    else:
-        print("BAHAYA: Login berhasil padahal password salah!")
-
-    print("-" * 30)
-
-    # --- TEST 4: GANTI PASSWORD ---
-    print("[TEST 4] Mencoba Ganti Password")
-    new_password = "passwordBaruYangLebihAman456"
-
-    # Skenario: Ganti password lama (test_password) ke baru (new_password)
-    result_change = controller.change_password(test_email, test_password, new_password)
-
-    if result_change["success"]:
-        print("Password berhasil diubah!")
-    else:
-        print(f"Gagal ubah password: {result_change['message']}")
-
-    print("-" * 30)
-
-    # --- TEST 5: LOGIN ULANG (Dengan Password Baru) ---
-    print("[TEST 5] Verifikasi Login dengan Password BARU")
-    result_relogin = controller.login(test_email, new_password)
-
-    if result_relogin["success"]:
-        print("Login dengan password baru SUKSES!")
-        # Verifikasi password lama sudah tidak bisa dipakai
-        if not controller.login(test_email, test_password)["success"]:
-            print("Password lama sudah tidak valid.")
-    else:
-        print("Gagal login dengan password baru.")
-
-    print("-" * 30)
-    # --- TEST 6: MANAJEMEN PROFIL (USE CASE 2) ---
-    print("[TEST 6] Testing Use Case 2: Membuat Profil Keuangan")
-
-    # Pastikan kita punya user yang login (dari test sebelumnya)
-    # Kita ambil user object dari hasil registrasi atau login sebelumnya
-    if "user_obj" in locals():
-        current_user_id = user_obj.user_id
-    else:
-        # Fallback jika variabel user_obj tidak tersimpan (misal karena komen kode)
-        # Harusnya user_obj ada dari Test 1
-        print("User ID tidak ditemukan dari test sebelumnya, skip Test 6.")
-        return
-
-    profile_ctrl = ProfileController()
-
-    # 6.1 Set Target Tabungan
-    print("   > Set Target Tabungan ke Rp 10.000.000")
-    res_target = profile_ctrl.set_savings_target(current_user_id, 10000000.0)
-    print(f"     Result: {res_target['message']}")
-
-    # 6.2 Tambah Akun Bank
-    print("   > Menambah Akun Bank BCA")
-    acc_data = {
-        "name": "BCA Utama",
-        "type": "Bank",
-        "balance": 5000000,
-        "account_number": "1234567890",
-    }
-    res_acc = profile_ctrl.add_financial_account(current_user_id, acc_data)
-    print(f"     Result: {res_acc['message']}")
-
-    # 6.3 Tambah Kategori
-    print("   > Menambah Kategori 'Jajan Kopi' (Expense)")
-    res_cat = profile_ctrl.add_custom_category(current_user_id, "Jajan Kopi", "Expense")
-    print(f"     Result: {res_cat['message']}")
-
-    # 6.4 Lihat Profil Lengkap
-    print("   > Mengambil Data Profil Lengkap")
-    res_profile = profile_ctrl.get_profile_data(current_user_id)
-    if res_profile["success"]:
-        data = res_profile["data"]
-        print(f"     [DATA] Target: {data.target_savings}")
-        print(
-            f"     [DATA] Akun ({len(data.accounts)}): {[a.name for a in data.accounts]}"
-        )
-        print(
-            f"     [DATA] Kategori ({len(data.categories)}): {[c.name for c in data.categories]}"
-        )
-    else:
-        print(f"     Gagal: {res_profile['message']}")
+        page.go("/")
 
 
 if __name__ == "__main__":
-    try:
-        run_test()
-    except ImportError as e:
-        print(
-            "Error Import: Pastikan Anda menjalankan script dari root folder project."
-        )
-        print(f"Detail: {e}")
-        print("Contoh command: python src/main.py")
-    except Exception as e:
-        print(f"Terjadi Error Tak Terduga: {e}")
+    ft.app(target=run_app, assets_dir="..")
