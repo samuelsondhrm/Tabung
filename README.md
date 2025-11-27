@@ -3,6 +3,9 @@
 
 Tabung is a desktop personal finance application built using **Python 3.12** and **Flet**.  
 
+<p align="center">
+  <img src="./img/logo-white.png" />
+</p>
 ## 🚀 Project Overview
 
 Tabung helps users manage their financial activities, including:
