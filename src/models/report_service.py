@@ -1,7 +1,7 @@
 from typing import Dict, Any, List, TypedDict
 
 from models.database import db
-from models.profile_model import ProfileModel
+from models.goal_budget_model import GoalBudgetModel
 
 
 class StatisticsInfo(TypedDict):
@@ -105,18 +105,12 @@ class ReportService:
         finally:
             conn.close()
 
-    def get_savings_progress(
-        self, user_id: str, start_date: str, end_date: str
-    ) -> Dict[str, Any]:
-        # 1. Ambil Totals (Income & Expense)
-        totals = self.get_total_income_expense(user_id, start_date, end_date)
-        current_savings = totals["net_balance"]
+    def get_savings_progress(self, user_id: str) -> Dict[str, Any]:
+        goals = GoalBudgetModel.get_goals(user_id)
+        current_savings = sum(g.current_amount for g in goals)
 
-        # 2. Ambil Target dari ProfileModel
-        profile = ProfileModel.get_profile(user_id)
-        target = profile.target_savings if profile else 0.0
+        target = sum(g.target_amount for g in goals)
 
-        # 3. Hitung Persentase
         progress_percent = 0.0
         if target > 0:
             progress_percent = (current_savings / target) * 100
@@ -125,5 +119,5 @@ class ReportService:
             "current_savings": current_savings,
             "target": target,
             "progress_percent": round(progress_percent, 2),
-            "status": "On Track" if current_savings >= target else "Behind",
+            "status": "On Track" if progress_percent >= 100 else "In Progress",
         }

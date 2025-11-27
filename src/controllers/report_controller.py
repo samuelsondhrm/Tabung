@@ -76,7 +76,7 @@ class ReportController:
 
             total_budget_target = sum(b.limit_amount for b in category_budgets)
             total_saving_target = sum(g.target_amount for g in saving_goals)
-            current_total_savings = stats["net_balance"]
+            current_total_savings = sum(g.current_amount for g in saving_goals)
 
             report_data: ReportData = {
                 "period": {"start": start_date, "end": end_date},
