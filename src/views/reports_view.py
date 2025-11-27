@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Optional, Dict
+from typing import Optional, Dict, List, Any
 
 import flet as ft
 
@@ -32,7 +32,7 @@ def _statistics_card(
                     weight=ft.FontWeight.BOLD,
                     color=theme.TEXT_DARK,
                 ),
-                ft.Container(expand=True),  # Spacer
+                ft.Container(expand=True),
                 ft.Row(
                     [
                         ft.Row(
@@ -71,6 +71,362 @@ def _statistics_card(
                 ),
             ],
             spacing=5,
+        ),
+    )
+
+
+def _modern_stat_card(
+    title: str,
+    main_value: str,
+    icon: str,
+    badge_text: str = "",
+    badge_color: str = theme.PRIMARY_GREEN,
+    show_badge: bool = False,
+) -> ft.Container:
+    """Modern statistics card with optional badge"""
+    badge = None
+    if show_badge and badge_text:
+        badge = ft.Container(
+            content=ft.Text(
+                badge_text,
+                size=10,
+                weight=ft.FontWeight.BOLD,
+                color="white",
+            ),
+            bgcolor=badge_color,
+            padding=ft.padding.symmetric(6, 10),
+            border_radius=20,
+        )
+
+    return ft.Container(
+        bgcolor=theme.CARD_BG,
+        border_radius=theme.RADIUS,
+        padding=20,
+        shadow=theme.SHADOW,
+        height=140,
+        content=ft.Column(
+            [
+                ft.Row(
+                    [
+                        ft.Icon(icon, color=theme.TEXT_DARK, size=18),
+                        ft.Text(
+                            title,
+                            size=12,
+                            color=theme.TEXT_DARK,
+                            weight=ft.FontWeight.W_500,
+                        ),
+                    ],
+                    spacing=6,
+                ),
+                ft.Container(height=10),
+                ft.Text(
+                    main_value,
+                    size=24,
+                    weight=ft.FontWeight.BOLD,
+                    color=theme.TEXT_DARK,
+                ),
+                ft.Container(expand=True),
+                badge if badge else ft.Container(height=0),
+            ],
+            spacing=0,
+            horizontal_alignment=ft.CrossAxisAlignment.START,
+        ),
+    )
+
+
+def _create_pie_chart(expense_data: List[Any]) -> ft.Container:
+    """Create a donut chart for expense breakdown"""
+    if not expense_data:
+        return ft.Container(
+            content=ft.Text("No data available", color="grey"),
+            alignment=ft.alignment.center,
+            height=180,
+        )
+
+    chart_sections = []
+    colors = [
+        "#5C8374",
+        "#93B1A6",
+        "#B8C5B8",
+        "#D4DED4",
+        "#A8B8A8",
+    ]
+
+    for idx, item in enumerate(expense_data[:5]):
+        chart_sections.append(
+            ft.PieChartSection(
+                value=item["total"],
+                color=colors[idx % len(colors)],
+                radius=45,  # Ukuran lebih kecil
+                border_side=ft.BorderSide(0, "transparent"),
+            )
+        )
+
+    pie_chart = ft.PieChart(
+        sections=chart_sections,
+        sections_space=0,
+        center_space_radius=40,
+        expand=False,
+    )
+
+    return ft.Container(
+        content=pie_chart,
+        width=180,
+        height=180,
+        alignment=ft.alignment.center,
+    )
+
+
+def _create_category_list(expense_data: List[Any]) -> ft.Column:
+    """Create category list with percentages"""
+    if not expense_data:
+        return ft.Column([ft.Text("No data", color="grey")])
+
+    total = sum(item["total"] for item in expense_data)
+    colors = ["#5C8374", "#93B1A6", "#B8C5B8", "#D4DED4", "#A8B8A8"]
+
+    category_items = []
+    for idx, item in enumerate(expense_data[:5]):
+        percentage = (item["total"] / total * 100) if total > 0 else 0
+        category_items.append(
+            ft.Container(
+                content=ft.Row(
+                    [
+                        ft.Container(
+                            width=14,
+                            height=14,
+                            bgcolor=colors[idx % len(colors)],
+                            border_radius=7,
+                        ),
+                        ft.Text(
+                            item["category"],
+                            size=13,
+                            color=theme.TEXT_DARK,
+                            weight=ft.FontWeight.W_500,
+                            expand=True,
+                        ),
+                        ft.Text(
+                            f"{percentage:.0f}%",
+                            size=14,
+                            color=theme.TEXT_DARK,
+                            weight=ft.FontWeight.BOLD,
+                        ),
+                    ],
+                    spacing=10,
+                    alignment=ft.MainAxisAlignment.START,
+                ),
+                padding=ft.padding.symmetric(5, 0),
+            )
+        )
+
+    return ft.Column(category_items, spacing=8)
+
+
+def _create_expense_trend_chart(expense_data: List[Any]) -> ft.Container:
+    """
+    Create a line chart
+    """
+    if not expense_data:
+        return ft.Container(
+            bgcolor=theme.CARD_BG,
+            border_radius=theme.RADIUS,
+            padding=20,
+            height=260,
+            alignment=ft.alignment.center,
+            content=ft.Text("No trend data available", color="grey", italic=True),
+        )
+
+    spots = []
+    labels = []
+
+    for i, item in enumerate(expense_data):
+        amount = float(item["total"])
+        category_name = item["category"]
+
+        spots.append(
+            ft.LineChartDataPoint(
+                x=i,
+                y=amount,
+                tooltip=f"{category_name} | {theme.format_currency(amount)}",
+            )
+        )
+
+        labels.append(
+            ft.ChartAxisLabel(
+                value=i,
+                label=ft.Text(category_name[:3], size=9, color="#6C5C4F"),
+            )
+        )
+
+    chart = ft.LineChart(
+        data_series=[
+            ft.LineChartData(
+                data_points=spots,
+                stroke_width=3,
+                curved=True,
+                color=theme.MAROON,
+                stroke_cap_round=True,
+                below_line_bgcolor=ft.colors.with_opacity(0, ft.colors.WHITE),
+            )
+        ],
+        min_y=0,
+        left_axis=ft.ChartAxis(
+            labels_size=36,
+            title=ft.Text("Expense (Rp)", size=10, color="#6C5C4F"),
+        ),
+        bottom_axis=ft.ChartAxis(
+            labels=labels,
+            labels_size=20,
+            title=ft.Text("Categories", size=10, color="#6C5C4F"),
+        ),
+        tooltip_bgcolor=theme.TEXT_DARK,
+        border=ft.Border(
+            bottom=ft.BorderSide(1, ft.colors.with_opacity(0.2, "grey")),
+            left=ft.BorderSide(1, ft.colors.with_opacity(0.2, "grey")),
+        ),
+        expand=True,
+    )
+
+    chart_wrap = ft.Container(
+        expand=True,
+        padding=ft.padding.only(left=10, right=34, top=10, bottom=6),
+        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+        content=chart,
+    )
+
+    return ft.Container(
+        bgcolor=theme.CARD_BG,
+        border_radius=theme.RADIUS,
+        padding=20,
+        shadow=theme.SHADOW,
+        height=280,
+        content=ft.Column(
+            [
+                ft.Row(
+                    [
+                        ft.Icon(ft.icons.SHOW_CHART, color=theme.TEXT_DARK, size=20),
+                        ft.Text(
+                            "Expense Trend",
+                            size=16,
+                            weight=ft.FontWeight.BOLD,
+                            color=theme.TEXT_DARK,
+                        ),
+                    ],
+                    spacing=8,
+                ),
+                ft.Container(height=5),
+                ft.Container(
+                    content=chart_wrap,
+                    expand=True,
+                ),
+            ]
+        ),
+    )
+
+
+def _create_dominant_category_card(expense_data: List[Any]) -> ft.Container:
+    """Create the dominant category display card"""
+    if not expense_data:
+        return ft.Container(height=125)
+
+    total = sum(item["total"] for item in expense_data)
+    top_category = expense_data[0]
+    percentage = (top_category["total"] / total * 100) if total > 0 else 0
+
+    return ft.Container(
+        bgcolor=theme.CARD_BG,
+        border_radius=theme.RADIUS,
+        padding=20,
+        shadow=theme.SHADOW,
+        expand=True,
+        content=ft.Column(
+            [
+                ft.Text(
+                    "Category Dominance",
+                    size=12,
+                    color="grey",
+                    weight=ft.FontWeight.W_500,
+                ),
+                ft.Container(expand=True),
+                ft.Text(
+                    top_category["category"],
+                    size=28,
+                    weight=ft.FontWeight.BOLD,
+                    color=theme.TEXT_DARK,
+                ),
+                ft.Row(
+                    [
+                        ft.Text(
+                            f"{percentage:.0f}%",
+                            size=14,
+                            weight=ft.FontWeight.BOLD,
+                            color=theme.PRIMARY_GREEN,
+                        ),
+                        ft.Text(
+                            "of expenses",
+                            size=12,
+                            color="grey",
+                        ),
+                    ],
+                    spacing=3,
+                ),
+                ft.Container(expand=True),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.START,
+        ),
+    )
+
+
+def _create_expense_comparison_card(
+    total_expense: float, previous_expense: float = 0
+) -> ft.Container:
+    """Create expense vs income comparison card"""
+    if previous_expense > 0:
+        change_percent = ((total_expense - previous_expense) / previous_expense) * 100
+    else:
+        change_percent = 8
+
+    arrow_icon = (
+        ft.icons.ARROW_UPWARD if change_percent > 0 else ft.icons.ARROW_DOWNWARD
+    )
+    change_color = theme.EXPENSE_COLOR if change_percent > 0 else theme.PRIMARY_GREEN
+
+    return ft.Container(
+        bgcolor=theme.CARD_BG,
+        border_radius=theme.RADIUS,
+        padding=20,
+        shadow=theme.SHADOW,
+        expand=True,
+        content=ft.Column(
+            [
+                ft.Text(
+                    "Expense vs Income",
+                    size=12,
+                    color="grey",
+                    weight=ft.FontWeight.W_500,
+                ),
+                ft.Container(expand=True),
+                ft.Row(
+                    [
+                        ft.Icon(arrow_icon, color=change_color, size=24),
+                        ft.Text(
+                            f"{abs(change_percent):.0f}%",
+                            size=32,
+                            weight=ft.FontWeight.BOLD,
+                            color=change_color,
+                        ),
+                    ],
+                    alignment=ft.MainAxisAlignment.START,
+                    spacing=5,
+                ),
+                ft.Text(
+                    "compared to Last Month",
+                    size=11,
+                    color="grey",
+                ),
+                ft.Container(expand=True),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.START,
         ),
     )
 
@@ -382,62 +738,173 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
     expense_cats = data["charts"]["expense_by_category"]
 
     def _build_statistics_tab():
+        """Build modern statistics tab with enhanced visualizations"""
         income = stats["total_income"]
         expense = stats["total_expense"]
+        net_balance = income - expense
 
-        grid_items = []
-        if expense_cats:
-            for cat in expense_cats:
-                grid_items.append(
-                    ft.Container(
-                        _category_grid_card(
-                            cat["category"], cat["total"], expense or 1
-                        ),
-                        col={"xs": 12, "sm": 6, "md": 4, "lg": 3},
-                    )
-                )
-        else:
-            grid_items.append(
+        savings_rate = 0
+        if income > 0:
+            savings_rate = (net_balance / income) * 100
+
+        sorted_expenses = (
+            sorted(expense_cats, key=lambda x: x["total"], reverse=True)
+            if expense_cats
+            else []
+        )
+
+        stats_row = ft.ResponsiveRow(
+            [
                 ft.Container(
-                    content=ft.Text(
-                        "Belum ada pengeluaran.", italic=True, color="grey"
+                    _modern_stat_card(
+                        "Total Income",
+                        theme.format_currency(income),
+                        ft.icons.TRENDING_UP,
+                        badge_text="+2%",
+                        badge_color=theme.PRIMARY_GREEN,
+                        show_badge=True,
                     ),
-                    padding=20,
-                )
+                    col={"xs": 6, "md": 3},
+                ),
+                ft.Container(
+                    _modern_stat_card(
+                        "Total Expense",
+                        theme.format_currency(expense),
+                        ft.icons.TRENDING_DOWN,
+                        badge_text="+2%",
+                        badge_color=theme.EXPENSE_COLOR,
+                        show_badge=True,
+                    ),
+                    col={"xs": 6, "md": 3},
+                ),
+                ft.Container(
+                    _modern_stat_card(
+                        "Net Balance",
+                        theme.format_currency(net_balance),
+                        ft.icons.ACCOUNT_BALANCE_WALLET,
+                        badge_text="+ Positive" if net_balance >= 0 else "- Negative",
+                        badge_color=theme.PRIMARY_GREEN
+                        if net_balance >= 0
+                        else theme.EXPENSE_COLOR,
+                        show_badge=True,
+                    ),
+                    col={"xs": 6, "md": 3},
+                ),
+                ft.Container(
+                    _modern_stat_card(
+                        "Savings Rate",
+                        f"{max(0, savings_rate):.0f}%",
+                        ft.icons.SAVINGS,
+                        show_badge=False,
+                    ),
+                    col={"xs": 6, "md": 3},
+                ),
+            ],
+            run_spacing=10,
+        )
+
+        if sorted_expenses:
+            breakdown_content = ft.ResponsiveRow(
+                [
+                    ft.Container(
+                        content=_create_pie_chart(sorted_expenses),
+                        col={"xs": 12, "lg": 5},
+                        alignment=ft.alignment.center,
+                    ),
+                    ft.Container(
+                        content=ft.Column(
+                            [_create_category_list(sorted_expenses)],
+                            scroll=ft.ScrollMode.AUTO,
+                            height=160,
+                        ),
+                        col={"xs": 12, "lg": 7},
+                        padding=ft.padding.only(top=10),
+                    ),
+                ],
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            )
+        else:
+            breakdown_content = ft.Text(
+                "No expense data yet.", italic=True, color="grey"
             )
 
-        breakdown_section = _section_container(
-            "Expense Breakdown", ft.ResponsiveRow(controls=grid_items, run_spacing=20)
+        expense_breakdown_card = ft.Container(
+            bgcolor="#EAE0D5",
+            border_radius=theme.RADIUS,
+            padding=20,
+            content=ft.Column(
+                [
+                    ft.Text(
+                        "Expense Breakdown",
+                        size=15,
+                        weight=ft.FontWeight.BOLD,
+                        color=theme.TEXT_DARK,
+                    ),
+                    ft.Divider(height=10, color="transparent"),
+                    breakdown_content,
+                ],
+            ),
+            height=280,
+        )
+
+        expense_breakdown_card = ft.Container(
+            bgcolor="#EAE0D5",
+            border_radius=theme.RADIUS,
+            padding=20,
+            content=ft.Column(
+                [
+                    ft.Text(
+                        "Expense Breakdown",
+                        size=15,
+                        weight=ft.FontWeight.BOLD,
+                        color=theme.TEXT_DARK,
+                    ),
+                    ft.Divider(height=10, color="transparent"),
+                    breakdown_content,
+                ],
+            ),
+            height=280,
+        )
+
+        right_side_content = ft.Column(
+            [
+                ft.Container(
+                    content=_create_dominant_category_card(sorted_expenses),
+                    expand=True,
+                ),
+                ft.Container(
+                    content=_create_expense_comparison_card(expense),
+                    expand=True,
+                ),
+            ],
+            spacing=10,
+            height=280,
+        )
+
+        middle_row = ft.ResponsiveRow(
+            [
+                ft.Container(expense_breakdown_card, col={"xs": 12, "md": 8}),
+                ft.Container(right_side_content, col={"xs": 12, "md": 4}),
+            ],
+            run_spacing=10,
+        )
+
+        trend_section = ft.Container(
+            content=_create_expense_trend_chart(sorted_expenses),
+            padding=ft.padding.only(top=5),
         )
 
         return ft.Column(
             [
-                ft.ResponsiveRow(
-                    [
-                        ft.Container(
-                            _statistics_card(
-                                "Total Income",
-                                theme.format_currency(income),
-                                icon=ft.icons.ARROW_UPWARD_ROUNDED,
-                            ),
-                            col={"sm": 12, "md": 6},
-                        ),
-                        ft.Container(
-                            _statistics_card(
-                                "Total Expense",
-                                theme.format_currency(expense),
-                                icon=ft.icons.ARROW_DOWNWARD_ROUNDED,
-                            ),
-                            col={"sm": 12, "md": 6},
-                        ),
-                    ],
-                    run_spacing=20,
-                ),
-                ft.Divider(height=15, color="transparent"),
-                breakdown_section,
+                stats_row,
+                ft.Container(height=5),
+                middle_row,
+                ft.Container(height=5),
+                trend_section,
             ],
             scroll=ft.ScrollMode.AUTO,
             expand=True,
+            spacing=10,
         )
 
     budget_container = ft.Column([], scroll=ft.ScrollMode.AUTO, expand=True)

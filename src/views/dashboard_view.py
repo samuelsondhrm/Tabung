@@ -81,13 +81,10 @@ def _load_daily_expense_current_month(user_id: str) -> List[Tuple[date, float]]:
             datetime.strptime(d, "%Y-%m-%d").date(): float(t or 0) for d, t in rows
         }
 
-        # Generate dates for current month until today
         today = date.today()
         start_of_month = today.replace(day=1)
 
         result: List[Tuple[date, float]] = []
-        # Loop dari tanggal 1 sampai hari ini (atau akhir bulan jika ingin full chart)
-        # Kita tampilkan sampai hari ini saja untuk visualisasi progress
         curr = start_of_month
         while curr <= today:
             result.append((curr, by_date.get(curr, 0.0)))
@@ -158,13 +155,13 @@ def _monthly_card(
         expand=True,
     )
 
-    def go_transactions(_):
-        page.go("/transactions")
+    def go_reports(_):
+        page.go("/reports")
 
     view_more_btn = ft.OutlinedButton(
         "View more",
         height=40,
-        on_click=go_transactions,
+        on_click=go_reports,
         style=ft.ButtonStyle(
             shape=ft.RoundedRectangleBorder(radius=theme.RADIUS),
             side=ft.BorderSide(color=theme.MAROON, width=1.2),
