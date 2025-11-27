@@ -1,5 +1,5 @@
 # Tabung - Personal Finance Tracker  
-### IF2150 Software Engineering — Group 11
+### IF2150 Software Engineering
 
 Tabung is a desktop personal finance application built using **Python 3.12** and **Flet**.  
 
@@ -14,6 +14,57 @@ Tabung helps users manage their financial activities, including:
 - Alerts and notifications  
 
 This project follows an MVC-inspired architecture in object oriented Python.
+
+## 🛠️ How to Run
+
+### 1. Clone the Repository
+```bash
+git clone https://github.com/nicholaswisee/IF2150-2025-K01-G11-Tabung.git
+cd IF2150-2025-K01-G11-Tabung
+```
+
+### 2. Install uv
+```bash
+pip install uv
+```
+
+### 3. Create a Virtual Environment
+```bash
+uv venv .venv --python 3.12
+```
+
+### 4. Activate the Virtual Environment
+
+**Windows (PowerShell)**
+```bash
+.venv\Scripts\activate
+```
+
+**macOS & Linux**
+```bash
+source .venv/bin/activate
+```
+
+### 5. Install Dependencies
+```bash
+uv sync --all-extras --dev
+```
+
+### 6. Fill in Necessary Environment Variables
+```bash
+SMTP_SERVER=smpt.gmail.com # keep this
+SMTP_PORT=587 # keep this
+SENDER_EMAIL= 
+SENDER_PASSWORD=
+SENDER_NAME=Tabung Finance
+```
+
+### 7. Run the application
+```bash
+cd src
+flet run
+```
+
 
 ## 📦 Project Structure
 
@@ -82,49 +133,9 @@ IF2150-2025-K01-G11-Tabung/
 | `category_budgets` | budget_id (PK), user_id (FK), category, limit_amount, image_path, created_at | Category-based budget limits |
 | `saving_goals` | goal_id (PK), user_id (FK), name, target_amount, current_amount, image_path, created_at | Savings goals and progress |
 
-## 🛠️ Development Environment Setup
-
-### 1. Clone the Repository
-```bash
-git clone https://github.com/nicholaswisee/IF2150-2025-K01-G11-Tabung.git
-cd IF2150-2025-K01-G11-Tabung
-```
-
-### 2. Install uv
-```bash
-pip install uv
-```
-
-### 3. Create a Virtual Environment
-```bash
-uv venv .venv --python 3.12
-```
-
-### 4. Activate the Virtual Environment
-
-**Windows (PowerShell)**
-```bash
-.venv\Scripts\activate
-```
-
-**macOS & Linux**
-```bash
-source .venv/bin/activate
-```
-
-### 5. Install Dependencies
-```bash
-uv sync --all-extras --dev
-```
-
-### 6. Run the application
-```bash
-cd src
-flet run
-```
-
 
 ## 👥 Authors
+### K01-G11
 | NIM      | Nama                            |
 | -------- | ------------------------------- |
 | 13524001 | Samuelson Dharmawan Tanuraharja |
