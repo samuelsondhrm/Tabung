@@ -1087,7 +1087,7 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
                 [
                     ft.Container(
                         _statistics_card(
-                            "Monthly Saving Budget",
+                            "Total Savings",
                             theme.format_currency(max(0, total_current)),
                             icon=ft.icons.SAVINGS,
                         ),
