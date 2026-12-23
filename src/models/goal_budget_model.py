@@ -109,6 +109,8 @@ class GoalBudgetModel:
                     """
                     SELECT SUM(amount) FROM transactions 
                     WHERE user_id = ? AND category = ? AND type = 'Expense'
+                      AND date BETWEEN date('now', 'localtime', 'start of month')
+                                   AND date('now', 'localtime')
                 """,
                     (user_id, r[2]),
                 )

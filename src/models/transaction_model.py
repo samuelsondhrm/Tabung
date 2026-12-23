@@ -149,11 +149,17 @@ class TransactionModel:
 
     @staticmethod
     def get_total_expense(user_id: str) -> float:
+        """Total pengeluaran bulan ini (sama dengan halaman Budget)"""
         conn = db.get_connection()
         cursor = conn.cursor()
         try:
             cursor.execute(
-                "SELECT SUM(amount) FROM transactions WHERE user_id = ? AND type = 'Expense'",
+                """
+                SELECT SUM(amount) FROM transactions
+                WHERE user_id = ? AND type = 'Expense'
+                  AND date BETWEEN date('now', 'localtime', 'start of month')
+                               AND date('now', 'localtime')
+                """,
                 (user_id,),
             )
             result = cursor.fetchone()[0]
