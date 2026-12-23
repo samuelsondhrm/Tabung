@@ -713,7 +713,9 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
         return response
 
     def reload_page():
-        page.go("/reports")
+        # page.go() ke route yang sama diabaikan Flet, jadi view dibangun ulang
+        page.session.set("report_tab_index", tabs.selected_index)
+        page.views[-1] = build_reports_view(page, user_id)
         page.update()
 
     response = load_data()

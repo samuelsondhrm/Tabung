@@ -727,12 +727,15 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
         scroll=ft.ScrollMode.HIDDEN,
     )
 
+    def reload_page():
+        # page.go() ke route yang sama diabaikan Flet, jadi view dibangun ulang
+        page.views[-1] = build_dashboard_view(page, user_id)
+        page.update()
+
     fab = ft.FloatingActionButton(
         content=ft.Icon(ft.icons.ADD, color=theme.LIGHT_CREAM),
         bgcolor=theme.PRIMARY_GREEN,
-        on_click=lambda _: open_add_transaction_dialog(
-            page, user_id, lambda: page.go("/dashboard")
-        ),
+        on_click=lambda _: open_add_transaction_dialog(page, user_id, reload_page),
     )
 
     return build_main_layout(
