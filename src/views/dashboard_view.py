@@ -110,7 +110,8 @@ def _monthly_card(
     pct_text = f"{sign}{abs(delta_pct) * 100:.1f}%"
     arrow_icon = ft.icons.ARROW_UPWARD if delta_pct >= 0 else ft.icons.ARROW_DOWNWARD
 
-    badge_bg = theme.INCOME_COLOR if delta_pct >= 0 else theme.EXPENSE_COLOR
+    is_good = delta_pct >= 0 if is_income else delta_pct <= 0
+    badge_bg = theme.INCOME_COLOR if is_good else theme.EXPENSE_COLOR
 
     delta_badge = ft.Container(
         content=ft.Row(
