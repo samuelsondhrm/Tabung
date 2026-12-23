@@ -385,7 +385,7 @@ def _change_percent(current: float, previous: float) -> Optional[float]:
 
 
 def _create_expense_comparison_card(change_percent: Optional[float]) -> ft.Container:
-    """Create expense vs income comparison card"""
+    """Create expense vs last month comparison card"""
     has_data = change_percent is not None
     change_percent = change_percent or 0
 
@@ -403,7 +403,7 @@ def _create_expense_comparison_card(change_percent: Optional[float]) -> ft.Conta
         content=ft.Column(
             [
                 ft.Text(
-                    "Expense vs Income",
+                    "Expense vs Last Month",
                     size=12,
                     color="grey",
                     weight=ft.FontWeight.W_500,
