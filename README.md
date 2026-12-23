@@ -61,7 +61,7 @@ uv sync --all-extras --dev
 
 ### 6. Fill in Necessary Environment Variables
 ```bash
-SMTP_SERVER=smpt.gmail.com # keep this
+SMTP_SERVER=smtp.gmail.com # keep this
 SMTP_PORT=587 # keep this
 SENDER_EMAIL= 
 SENDER_PASSWORD=
@@ -87,7 +87,6 @@ IF2150-2025-K01-G11-Tabung/
 ├── doc/                    # Documentation and screenshots
 ├── img/                    # Visual assets (icons, images)
 ├── font/                   # Custom fonts
-├── pyproject.toml          # Project dependencies
 ├── pyproject.toml          # Project dependencies
 └── .env.example            # Example for .env file
 
