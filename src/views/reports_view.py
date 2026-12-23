@@ -1040,8 +1040,11 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
 
         progress_label = f"Total Savings {theme.format_currency(total_current)} / {theme.format_currency(total_target)} ({progress * 100:.0f}%)"
 
-        status_text = "YOUR SAVING IS ON TRACK"
-        if progress < 0:
+        # Aturan sama dengan ReportService.get_savings_progress
+        status_text = "YOUR SAVING IS IN PROGRESS"
+        if progress >= 1.0:
+            status_text = "YOUR SAVING IS ON TRACK"
+        elif progress < 0:
             status_text = "NEGATIVE BALANCE"
 
         grid_items = []
