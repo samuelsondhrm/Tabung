@@ -122,6 +122,12 @@ def build_sidebar(active_route: str, on_navigate: NavCallback) -> ft.Container:
     )
 
 
+def clear_login(page: ft.Page) -> None:
+    page.session.clear()
+    for key in ("remember_me", "user_id", "user_email", "session_id"):
+        page.client_storage.remove(key)
+
+
 def build_main_layout(
     page: ft.Page,
     user_id: str | None,
@@ -133,9 +139,7 @@ def build_main_layout(
 ) -> ft.View:
     def on_nav(target: str):
         if target == "/logout":
-            page.session.clear()
-            page.client_storage.remove("remember_user_id")
-            page.client_storage.remove("remember_session_id")
+            clear_login(page)
             page.go("/")
             return
         if target.startswith("/") and target != active_route:

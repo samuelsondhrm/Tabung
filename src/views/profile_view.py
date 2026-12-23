@@ -8,7 +8,7 @@ from controllers.user_controller import UserController
 from models.profile_model import FinancialAccountType
 from models.user_model import UserModel
 from views import theme
-from views.main_layout import build_main_layout
+from views.main_layout import build_main_layout, clear_login
 
 
 def _format_amount(value: str) -> str:
@@ -347,7 +347,7 @@ def _account_actions_section(page: ft.Page) -> ft.Container:
     """Section for account actions like logout"""
 
     def logout(_):
-        page.session.clear()
+        clear_login(page)
         page.go("/login")
 
     logout_btn = ft.OutlinedButton(
