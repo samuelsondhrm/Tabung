@@ -377,14 +377,17 @@ def _create_dominant_category_card(expense_data: List[Any]) -> ft.Container:
     )
 
 
-def _create_expense_comparison_card(
-    total_expense: float, previous_expense: float = 0
-) -> ft.Container:
+def _change_percent(current: float, previous: float) -> Optional[float]:
+    """Percentage change against last month, None when last month has no data"""
+    if previous <= 0:
+        return None
+    return (current - previous) / previous * 100
+
+
+def _create_expense_comparison_card(change_percent: Optional[float]) -> ft.Container:
     """Create expense vs income comparison card"""
-    if previous_expense > 0:
-        change_percent = ((total_expense - previous_expense) / previous_expense) * 100
-    else:
-        change_percent = 8
+    has_data = change_percent is not None
+    change_percent = change_percent or 0
 
     arrow_icon = (
         ft.icons.ARROW_UPWARD if change_percent > 0 else ft.icons.ARROW_DOWNWARD
@@ -408,9 +411,11 @@ def _create_expense_comparison_card(
                 ft.Container(expand=True),
                 ft.Row(
                     [
-                        ft.Icon(arrow_icon, color=change_color, size=24),
+                        ft.Icon(
+                            arrow_icon, color=change_color, size=24, visible=has_data
+                        ),
                         ft.Text(
-                            f"{abs(change_percent):.0f}%",
+                            f"{abs(change_percent):.0f}%" if has_data else "-",
                             size=32,
                             weight=ft.FontWeight.BOLD,
                             color=change_color,
@@ -420,7 +425,7 @@ def _create_expense_comparison_card(
                     spacing=5,
                 ),
                 ft.Text(
-                    "compared to Last Month",
+                    "compared to Last Month" if has_data else "No data for Last Month",
                     size=11,
                     color="grey",
                 ),
@@ -737,6 +742,7 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
         )
 
     stats = data["statistics"]
+    previous = data["previous_statistics"]
     expense_cats = data["charts"]["expense_by_category"]
 
     def _build_statistics_tab():
@@ -744,6 +750,8 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
         income = stats["total_income"]
         expense = stats["total_expense"]
         net_balance = income - expense
+        income_change = _change_percent(income, previous["total_income"])
+        expense_change = _change_percent(expense, previous["total_expense"])
 
         savings_rate = 0
         if income > 0:
@@ -762,9 +770,11 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
                         "Total Income",
                         theme.format_currency(income),
                         ft.icons.TRENDING_UP,
-                        badge_text="+2%",
-                        badge_color=theme.PRIMARY_GREEN,
-                        show_badge=True,
+                        badge_text=f"{income_change or 0:+.1f}%",
+                        badge_color=theme.PRIMARY_GREEN
+                        if (income_change or 0) >= 0
+                        else theme.EXPENSE_COLOR,
+                        show_badge=income_change is not None,
                     ),
                     col={"xs": 6, "md": 3},
                 ),
@@ -773,9 +783,11 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
                         "Total Expense",
                         theme.format_currency(expense),
                         ft.icons.TRENDING_DOWN,
-                        badge_text="+2%",
-                        badge_color=theme.EXPENSE_COLOR,
-                        show_badge=True,
+                        badge_text=f"{expense_change or 0:+.1f}%",
+                        badge_color=theme.EXPENSE_COLOR
+                        if (expense_change or 0) > 0
+                        else theme.PRIMARY_GREEN,
+                        show_badge=expense_change is not None,
                     ),
                     col={"xs": 6, "md": 3},
                 ),
@@ -875,7 +887,7 @@ def build_reports_view(page: ft.Page, user_id: str) -> ft.View:
                     expand=True,
                 ),
                 ft.Container(
-                    content=_create_expense_comparison_card(expense),
+                    content=_create_expense_comparison_card(expense_change),
                     expand=True,
                 ),
             ],

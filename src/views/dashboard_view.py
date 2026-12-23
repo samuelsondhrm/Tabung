@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from dateutil.relativedelta import relativedelta
 
 import flet as ft
@@ -99,11 +99,13 @@ def _monthly_card(
     page: ft.Page,
     title: str,
     amount: float,
-    delta_pct: float,
+    delta_pct: Optional[float],
     is_income: bool,
     logo_src: str,
     description: str,
 ) -> ft.Container:
+    has_delta = delta_pct is not None
+    delta_pct = delta_pct or 0.0
     sign = "+" if delta_pct >= 0 else "-"
     pct_text = f"{sign}{abs(delta_pct) * 100:.1f}%"
     arrow_icon = ft.icons.ARROW_UPWARD if delta_pct >= 0 else ft.icons.ARROW_DOWNWARD
@@ -122,6 +124,7 @@ def _monthly_card(
         bgcolor=badge_bg,
         border_radius=20,
         padding=ft.padding.symmetric(horizontal=8, vertical=4),
+        visible=has_delta,
     )
 
     logo_box_size = 52
@@ -658,9 +661,9 @@ def build_dashboard_view(page: ft.Page, user_id: str) -> ft.View:
         spacing=2,
     )
 
-    def calculate_growth(curr: float, prev: float) -> float:
+    def calculate_growth(curr: float, prev: float) -> Optional[float]:
         if prev == 0:
-            return 1.0 if curr > 0 else 0.0
+            return None
         return (curr - prev) / prev
 
     expense_delta = calculate_growth(curr_summary.expense, prev_summary.expense)

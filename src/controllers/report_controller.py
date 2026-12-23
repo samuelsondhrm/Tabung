@@ -1,5 +1,5 @@
 from typing import Any, Dict, Optional, TypedDict, List
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from models.report_service import ReportService, StatisticsInfo, ChartData
 from models.goal_budget_model import GoalBudgetModel, CategoryBudget, SavingGoal
@@ -29,6 +29,7 @@ class SavingsInfo(TypedDict):
 class ReportData(TypedDict):
     period: PeriodInfo
     statistics: StatisticsInfo
+    previous_statistics: StatisticsInfo
     charts: ChartsInfo
     budget_info: BudgetInfo
     savings_info: SavingsInfo
@@ -66,6 +67,12 @@ class ReportController:
             stats = self.report_service.get_total_income_expense(
                 user_id, start_date, end_date
             )
+            prev_end = datetime.today().replace(day=1) - timedelta(days=1)
+            prev_stats = self.report_service.get_total_income_expense(
+                user_id,
+                prev_end.replace(day=1).strftime("%Y-%m-%d"),
+                prev_end.strftime("%Y-%m-%d"),
+            )
             expense_dist = self.report_service.get_category_distribution(
                 user_id, "Expense", start_date, end_date
             )
@@ -81,6 +88,7 @@ class ReportController:
             report_data: ReportData = {
                 "period": {"start": start_date, "end": end_date},
                 "statistics": stats,
+                "previous_statistics": prev_stats,
                 "charts": {
                     "expense_by_category": expense_dist,
                 },
