@@ -61,7 +61,8 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
         bgcolor="white",
     )
 
-    amount_field.on_change = (
+    # Format saat fokus lepas: mengubah nilai di tiap ketikan membuat angka teracak
+    amount_field.on_blur = (
         lambda e: setattr(amount_field, "value", _format_amount(e.control.value or ""))
         or page.update()
     )
@@ -121,12 +122,12 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
         bgcolor="white",
     )
 
-    def on_date_change(e):
+    def on_date_blur(e):
         formatted = _auto_format_date(e.control.value)
         date_field.value = formatted
         date_field.update()
 
-    date_field.on_change = on_date_change
+    date_field.on_blur = on_date_blur
 
     time_field = ft.TextField(
         label="Time",
@@ -137,12 +138,12 @@ def open_add_transaction_dialog(page: ft.Page, user_id: str, on_success_reload):
         bgcolor="white",
     )
 
-    def on_time_change(e):
+    def on_time_blur(e):
         formatted = _auto_format_time(e.control.value)
         time_field.value = formatted
         time_field.update()
 
-    time_field.on_change = on_time_change
+    time_field.on_blur = on_time_blur
 
     note_field = ft.TextField(
         label="Description", multiline=True, min_lines=2, bgcolor="white"

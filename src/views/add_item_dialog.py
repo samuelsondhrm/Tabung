@@ -49,7 +49,8 @@ def open_add_item_dialog(
         content_padding=15,
     )
 
-    amount_field.on_change = (
+    # Format saat fokus lepas: mengubah nilai di tiap ketikan membuat angka teracak
+    amount_field.on_blur = (
         lambda e: setattr(amount_field, "value", _format_amount(e.control.value or ""))
         or page.update()
     )

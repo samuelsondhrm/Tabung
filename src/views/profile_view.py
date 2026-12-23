@@ -258,11 +258,12 @@ def _financial_settings_section(
     monthly_budget = profile.monthly_budget if profile else 0.0
     savings_target = profile.target_savings if profile else 0.0
 
-    def on_budget_change(e):
+    # Format saat fokus lepas: mengubah nilai di tiap ketikan membuat angka teracak
+    def on_budget_blur(e):
         e.control.value = _format_amount(e.control.value)
         e.control.update()
 
-    def on_savings_change(e):
+    def on_savings_blur(e):
         e.control.value = _format_amount(e.control.value)
         e.control.update()
 
@@ -274,7 +275,7 @@ def _financial_settings_section(
         prefix_icon=ft.icons.ACCOUNT_BALANCE_WALLET_OUTLINED,
         keyboard_type=ft.KeyboardType.NUMBER,
         suffix_text="IDR",
-        on_change=on_budget_change,
+        on_blur=on_budget_blur,
     )
 
     savings_field = ft.TextField(
@@ -285,7 +286,7 @@ def _financial_settings_section(
         prefix_icon=ft.icons.SAVINGS_OUTLINED,
         keyboard_type=ft.KeyboardType.NUMBER,
         suffix_text="IDR",
-        on_change=on_savings_change,
+        on_blur=on_savings_blur,
     )
 
     def save_financial_settings(_):
@@ -507,8 +508,8 @@ def _financial_accounts_section(
         value="",
     )
 
-    # Add on_change handler for auto-formatting
-    initial_balance_field.on_change = (
+    # Add on_blur handler for auto-formatting
+    initial_balance_field.on_blur = (
         lambda e: setattr(
             initial_balance_field, "value", _format_amount(e.control.value)
         )
