@@ -28,8 +28,8 @@ This project follows an MVC-inspired architecture in object oriented Python.
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/nicholaswisee/IF2150-2025-K01-G11-Tabung.git
-cd IF2150-2025-K01-G11-Tabung
+git clone https://github.com/samuelsondhrm/Tabung.git
+cd Tabung
 ```
 
 ### 2. Install uv
